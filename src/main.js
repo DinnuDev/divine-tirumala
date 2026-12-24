@@ -29,7 +29,7 @@ class App {
     this.cam.play('intro'); this.cam.tween.pause(); this.cam.update(0); await this.loading.step(1, 'Opening the gate'); this.sm.frame(0.016, true); this.loop(); 
     const sound = await this.loading.askSound(); if (sound) { try { await this.audio.start(); } catch (e) { console.warn('Audio could not start', e); } } this.ui.syncSound(); this.opening();
   }
-  loop() { let last = performance.now(); this.sm.renderer.setAnimationLoop((now) => { const raw = (now - last) / 1000; last = now; if (this.hold) return; const dt = Math.min(raw, 0.1); this.tick(dt); this.sm.adapt(raw); }); }
+  loop() { let last = performance.now(); this.sm.renderer.setAnimationLoop((now) => { const raw = (now - last) / 1000; if (this.sm.lite && raw < 0.0305) return; last = now; if (this.hold) return; const dt = Math.min(raw, 0.1); this.tick(dt); this.sm.adapt(raw); }); }
   tick(dt, snap) { this.cam.update(dt); this.nav.update(dt); this.sm.frame(dt, snap); if (this.started) { this.spots.update(dt, !this.story.current && !this.ending && (this.mode === 'walk' || this.cam.active)); this.follow(); } this.water(); }
   water() { const p = this.camera.position; let w = 0; for (const [x, y, z, r, k] of [[-81, 112, -185, 48, 1], [82, 108, -285, 34, 0.55], [-262, 100, -30, 210, 0.5]]) { const d = Math.hypot(p.x - x, p.y - y, p.z - z); w = Math.max(w, k * Math.max(0, 1 - d / r) ** 1.6); } this.audio.setWater(w * (1 - G.uIn.value)); }
 
@@ -75,7 +75,9 @@ class App {
   unlock(i) { if (i > this.unlocked) { this.unlocked = i; store.set('unlocked', i); } }
   onStory(open) { if (open) $('toast').classList.remove('on'); if (this.mode === 'cinema' && !this.ending) { this.cam.pause(open); this.ui.paused(open); } this.nav.keys.clear(); }
   setPace(v) { this.pace = v; this.cam.setSpeed(v); this.nav.speed = 3.4 * v; }
-  setQuality(k) { this.quality = k; this.sm.setQuality(k); this.save(); this.ui.toast('Sharpness, light and shadow changed now. Forest and stone detail follow on the next visit.'); }
+  async setQuality(k) {
+    if (!!PRESETS[k].lite !== this.sm.lite) { this.quality = k; this.ui.toast('Reloading to change the picture.'); await store.set('settings', { quality: k, pace: this.pace, vol: { ...this.audio.vol } }); setTimeout(() => location.reload(), 700); return; }
+    this.quality = k; this.sm.setQuality(k); this.save(); this.ui.toast('Sharpness, light and shadow changed now. Forest and stone detail follow on the next visit.'); }
   save() { store.set('settings', { quality: this.quality, pace: this.pace, vol: { ...this.audio.vol } }); }
 }
 const app = (globalThis.__tirumala = new App());
