@@ -6,7 +6,7 @@ import { natural, pathX } from '../core/layout.js';
 import { withGlobals, atmosphereGLSL } from '../core/shared.js';
 
 export function buildMist(q) {
-  const R = rng(77), n = Math.round(64 * q.particles) + 18, off = [], dat = [];
+  const R = rng(77), n = Math.round(64 * q.particles) + (q.lite ? 8 : 18), off = [], dat = [];
   while (off.length / 3 < n) {
     const x = -760 + R() * 1250, z = 400 - R() * 1340; if (Math.abs(x - pathX(z)) < 70) continue;
     const y = natural(x, z); if (y > 95) continue;
@@ -26,7 +26,10 @@ export function buildMist(q) {
       float e = 1.0 - smoothstep(0.12, 0.5, length(vP)); float a = smoothstep(0.30, 0.78, n * 0.75 + e * 0.42) * e;
       float d = length(vAir); a *= vD.w * 0.62 * uAmt * smoothstep(30.0, 110.0, d) * (1.0 - uIn);
       vec3 dir = vAir / d; vec3 c = skyBase(normalize(vec3(dir.x, 0.06, dir.z))) * 1.04 + vec3(1.0, 0.7, 0.45) * pow(max(dot(dir, uSunDir), 0.0), 4.0) * 0.12;
-      gl_FragColor = vec4(applyAtmosphere(c, vAir, cameraPosition), a); }`,
+      gl_FragColor = vec4(applyAtmosphere(c, vAir, cameraPosition), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+       }`,
   });
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 5; m.name = 'mist'; return m;
 }

@@ -55,7 +55,10 @@ export function fallingWater(pts, { speed = 1, thin = 0.5, seg = 60 } = {}) {
       float s = a * 0.45 + b * 0.35 + c * 0.2; float edge = 1.0 - smoothstep(0.30, 0.5, abs(vU.x) / uW + (a - 0.5) * 0.22);
       float al = smoothstep(uThin * 0.62, uThin * 0.62 + 0.36, s + fall * 0.10) * edge * smoothstep(0.0, 0.03, fall);
       vec3 col = mix(vec3(0.42, 0.52, 0.56), vec3(0.95, 0.97, 0.98), smoothstep(0.4, 0.72, s)); col *= 0.62 + uSunCol * 0.22;
-      gl_FragColor = vec4(applyAtmosphere(col, vAir, cameraPosition), al * 0.92); }`,
+      gl_FragColor = vec4(applyAtmosphere(col, vAir, cameraPosition), al * 0.92);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+       }`,
   });
   const m = new THREE.Mesh(g, mat); m.renderOrder = 4; return m;
 }

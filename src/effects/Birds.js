@@ -19,7 +19,11 @@ export function buildBirds(q) {
       float fl = sin(uTime * 7.0 * aB.y + aB.z) * smoothstep(-0.35, 0.5, sin(uTime * 0.6 + aB.z * 2.0));
       vec3 p = position; float w = abs(p.x); p.y = fl * w * 0.55 - fl * smoothstep(0.6, 1.25, w) * 0.4 + w * 0.12;
       vec3 q = c + (r * p.x + vec3(0.0, 1.0, 0.0) * p.y - f * p.z) * 1.35; vec4 mv = viewMatrix * vec4(q, 1.0); vAir = transpose(mat3(viewMatrix)) * mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 vAir; ${atmosphereGLSL} void main(){ gl_FragColor = vec4(applyAtmosphere(vec3(0.03, 0.026, 0.024), vAir, cameraPosition), 1.0); }`,
+    fragmentShader: `varying vec3 vAir; ${atmosphereGLSL}
+ void main(){ gl_FragColor = vec4(applyAtmosphere(vec3(0.03, 0.026, 0.024), vAir, cameraPosition), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+       }`,
   });
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.name = 'birds'; return m;
 }

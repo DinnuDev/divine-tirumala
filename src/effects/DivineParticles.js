@@ -34,7 +34,10 @@ export function buildSmoke(sources) {
       void main(){ float e = 1.0 - smoothstep(0.05, 0.5, length(vP)); float n = vnoise(vec3(vP * 5.0, vI.y * 30.0 + uTime * 0.25)) * 0.65 + vnoise(vec3(vP * 11.0, vI.y * 50.0)) * 0.35;
       float a = e * smoothstep(0.25, 0.75, n) * smoothstep(0.0, 0.15, vI.x) * (1.0 - vI.x) * mix(0.17, 0.42, vSp);
       vec3 out_ = mix(vec3(0.72, 0.70, 0.68), vec3(0.92, 0.95, 0.97), vSp); vec3 c = mix(out_, vec3(0.34, 0.235, 0.15), uIn); a *= mix(1.0, 0.55, uIn);
-      if (length(vAir) > 160.0) discard; gl_FragColor = vec4(applyAtmosphere(c, vAir, cameraPosition), a * smoothstep(0.3, 1.6, length(vAir))); }`,
+      if (length(vAir) > 160.0) discard; gl_FragColor = vec4(applyAtmosphere(c, vAir, cameraPosition), a * smoothstep(0.3, 1.6, length(vAir)));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+       }`,
   });
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 7; m.name = 'smoke'; return m;
 }

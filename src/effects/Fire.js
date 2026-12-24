@@ -25,7 +25,10 @@ export class Fire {
         vec3 c = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.80, 0.42), smoothstep(0.0, 0.8, f)) * f * 3.0;
         c = mix(c, vec3(0.15, 0.25, 0.9) * f, smoothstep(-0.2, -0.42, p.y) * 0.7);
         float r = length(vP); c += vec3(1.0, 0.46, 0.13) * (exp(-r * 1.7) * 0.34 * fl) * smoothstep(3.5, 1.6, r);
-        gl_FragColor = vec4(c * vFar, 1.0); }`,
+        gl_FragColor = vec4(c * vFar, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+       }`,
     });
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 8; this.group.add(m);
     for (let i = 0; i < nLights; i++) { const l = new THREE.PointLight(0xff9a45, 0, 16, 1.7); l.userData = { f: null, k: 0 }; this.lights.push(l); this.group.add(l); }
