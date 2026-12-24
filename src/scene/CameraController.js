@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { SHOTS, INTRO, CHAPTERS } from '../data/journey.js';
+import { GRACE, partId } from '../data/graceScenes.js';
+import { groundH } from '../core/layout.js';
 
 const V = THREE.Vector3;
 function track(keys) {
@@ -12,12 +14,14 @@ function track(keys) {
   return { T, dur: acc, keys, sample(t, p, l) { let i = 0; while (i < n - 2 && t >= T[i + 1]) i++; const h = T[i + 1] - T[i], u = THREE.MathUtils.clamp((t - T[i]) / h, 0, 1); her(P, tp, i, u, h, p); her(L, tl, i, u, h, l); const s = u * u * (3 - 2 * u); return { fov: keys[i].fov + (keys[i + 1].fov - keys[i].fov) * s, i, u }; } };
 }
 export class CameraController {
-  constructor(camera, app) { this.camera = camera; this.app = app; this.look = new V(0, 60, 0); this.tracks = { intro: track(INTRO) }; for (const k in SHOTS) this.tracks[k] = track(SHOTS[k]); this.state = { t: 0 }; this.speed = 1; this.active = null; this.bob = 0; this.drift = 0; }
+  constructor(camera, app) { this.camera = camera; this.app = app; this.look = new V(0, 60, 0); this.tracks = { intro: track(INTRO) }; for (const k in SHOTS) this.tracks[k] = track(SHOTS[k]); GRACE.forEach((g, k) => g.parts.forEach((p, i) => (this.tracks[partId(k, i)] = track(p)))); this.state = { t: 0 }; this.speed = 1; this.active = null; this.bob = 0; this.drift = 0; }
   play(id, { from = 0, onKey, onDone } = {}) {
     this.stop(); const tr = this.tracks[id]; this.active = id; this.state.t = from; this.onKey = onKey; let last = -1;
     this.tween = gsap.to(this.state, { t: tr.dur, duration: Math.max(0.01, tr.dur - from), ease: 'none', onUpdate: () => { let i = 0; while (i < tr.T.length - 1 && this.state.t >= tr.T[i + 1] - 0.01) i++; while (last < i) { last++; if (tr.T[last] >= from - 0.01) onKey?.(tr.keys[last], last); } }, onComplete: () => { this.active = this.active === id ? 'hold:' + id : this.active; onDone?.(); } });
     this.tween.timeScale(this.speed); return this.tween;
   }
+  // never through a step or a rise: a soft floor at eye height over the averaged ground
+  above(p) { if (p.y > 112 + 9) return p.y; let g = 0; for (let i = -2; i <= 2; i++) g += groundH(p.x, p.z + i * 1.6); const f = g / 5 + 1.42, d = p.y - f; return d > 3 ? p.y : f + 0.5 * (d + Math.sqrt(d * d + 0.12)); }
   setSpeed(s) { this.speed = s; if (this.tween) gsap.to(this.tween, { timeScale: s, duration: 0.6 }); }
   pause(p) { if (this.tween) { p ? gsap.to(this.tween, { timeScale: 0.0001, duration: 0.8 }) : gsap.to(this.tween, { timeScale: this.speed, duration: 0.8 }); } this.paused = p; }
   stop() { this.tween?.kill(); this.tween = null; this.active = null; this.paused = false; }
@@ -25,6 +29,7 @@ export class CameraController {
   lens(f) { const a = this.camera.aspect; return a < 1 ? Math.min(78, f * (1 + (1 - a) * 0.75)) : a > 2 ? f * Math.max(0.78, 1 - (a - 2) * 0.16) : f; }
   update(dt) {
     if (!this.active) { this.lift(0); return; } const id = this.active.replace('hold:', ''), tr = this.tracks[id], c = this.camera, s = tr.sample(this.state.t, c.position, this.look); this.drift += dt;
+    if (id !== 'sanctum' && id !== 'intro') c.position.y = this.above(c.position);
     if (id === 'alipiri' && s.i > 4) { this.bob += dt * 5.2 * this.speed; c.position.y += Math.sin(this.bob) * 0.028; c.position.x += Math.sin(this.bob / 2) * 0.018; const st = Math.floor(this.bob / Math.PI / 2); if (st !== this.lastStep) { this.lastStep = st; if (!this.paused) this.app.audio.step('stone'); } }
     const d = this.drift, k = id === 'sanctum' ? 0.0016 : 0.004, dist = c.position.distanceTo(this.look); this.tmp ??= new V(); this.tmp.copy(this.look).add(new V(Math.sin(d * 0.31) * dist * k, Math.sin(d * 0.23 + 1) * dist * k * 0.7, 0)); c.lookAt(this.tmp); const f = this.lens(s.fov); if (Math.abs(f - c.fov) > 0.01) { c.fov = f; c.updateProjectionMatrix(); }
     this.lift(id === 'sanctum' ? THREE.MathUtils.smoothstep(this.state.t, tr.dur - 8, tr.dur) : 0);

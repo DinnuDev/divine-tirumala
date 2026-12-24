@@ -19,7 +19,7 @@ const KEYS = [
 export class Lighting {
   constructor(scene, renderer, q, sky) {
     this.lite = !!q.lite; this.scene = scene; this.renderer = renderer; this.sun = new THREE.DirectionalLight(0xffffff, 3); this.hemi = new THREE.HemisphereLight(0x9db8d8, 0x4a3a26, 0.5); scene.add(this.sun, this.sun.target, this.hemi);
-    const s = this.sun.shadow; this.sun.castShadow = !q.lite; s.mapSize.set(q.shadow, q.shadow); s.bias = -0.00035; s.normalBias = 0.06; s.radius = 2.4; this.range = 0; this.setRange(52); s.autoUpdate = false; s.needsUpdate = true;
+    const s = this.sun.shadow; this.sun.castShadow = !q.lite; s.mapSize.set(q.shadow, q.shadow); s.bias = -0.00035; s.normalBias = 0.08; s.radius = 1.4; this.range = 0; this.setRange(52); s.autoUpdate = false; s.needsUpdate = true;
     this.pm = new THREE.PMREMGenerator(renderer); this.skyScene = new THREE.Scene(); this.sky = sky; this.shadowDir = new THREE.Vector3(0, 1, 0); this.last = new THREE.Vector3(1e9, 0, 0); this.age = 0; this.ray = 0; this.warm = 0.5; this.tmp = new THREE.Vector3(); this.col = new THREE.Color(); this.col2 = new THREE.Color();
   }
   setRange(r) { if (Math.abs(r - this.range) < 1) return; this.range = r; const c = this.sun.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 420; c.updateProjectionMatrix(); }

@@ -19,17 +19,17 @@ import { buildDust, buildSmoke } from '../effects/DivineParticles.js';
 import { buildBirds } from '../effects/Birds.js';
 
 export async function buildWorld({ scene, assets, q, step, lighting, camera }) {
-  detail.k = q.geo; const fire = new Fire(), ctx = { assets, q, fire, camera, smoke: [], waters: [], updates: [], zones: [] };
+  detail.k = q.geo; detail.relief = q.relief; detail.lite = !!q.lite; const fire = new Fire(), ctx = { assets, q, fire, camera, smoke: [], waters: [], updates: [], zones: [] };
   await step(0.05, 'Mixing colours'); await assets.tex.prepare();
   await step(0.14, 'Raising the hills'); ctx.terrain = buildTerrain(assets, q); scene.add(ctx.terrain);
   await step(0.22, 'Carving stone and gold'); for (const n of assets.tex.names()) { assets.tex.bake(n); } assets.library(); assets.setInteriorEnv(lighting.roomEnv()); await assets.loadExternal();
   await step(0.30, 'Shaping the guardians'); ctx.figs = await loadFigures(q.sdf);
   // each area is its own group with its own builder, so distant areas can be switched off whole
-  const area = async (p, text, fns, z0, z1, far) => { await step(p, text); const g = new THREE.Group(); ctx.group = g; ctx.B = new Builder(assets.mats); ctx.B.lite = !q.ao; for (const f of fns) await f(ctx); ctx.B.build(g); scene.add(g); ctx.zones.push({ g, z0, z1, far }); };
+  const area = async (p, text, fns, z0, z1, far) => { await step(p, text); const g = new THREE.Group(); ctx.group = g; ctx.B = new Builder(assets.mats); ctx.B.lite = !q.ao; ctx.B.orn = q.orn ?? 1; ctx.B.near = q.near; for (const f of fns) await f(ctx); ctx.B.build(g); scene.add(g); ctx.zones.push({ g, z0, z1, far }); };
   await area(0.36, 'Laying the road from Tirupati', [buildFoothills], 440, 980, 420);
   await area(0.42, 'Setting the steps of Alipiri', [buildAlipiri], 180, 530, 900);
   await area(0.52, 'Opening the seven hills', [buildSevenHills], -400, 640, 1000);
-  await area(0.58, 'Leading water to the tirthas', [buildForest], -430, 190, 330);
+  await area(0.58, 'Leading water to the tirthas', [buildForest], -430, 190, 560);
   await area(0.66, 'Raising the temple', [buildTemple], -620, -420, 620);
   await area(0.76, 'Gilding the Ananda Nilayam', [buildVimana], -580, -550, 640);
   await area(0.82, 'Lighting the sanctum', [buildSanctum], -575, -533, 90);

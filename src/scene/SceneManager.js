@@ -9,6 +9,7 @@ import { Lighting } from './Lighting.js';
 import { PostProcessing } from './PostProcessing.js';
 import { warming } from '../effects/Water.js';
 import { buildWorld } from './Environment.js';
+import { GraceScenes } from './GraceScenes.js';
 
 export class SceneManager {
   constructor(canvas, quality) {
@@ -23,6 +24,7 @@ export class SceneManager {
   }
   async build(step) {
     await step(0.03, 'Lighting the lamp'); this.light.bakeEnv(); this.ctx = await buildWorld({ scene: this.scene, assets: this.assets, q: this.q, step, lighting: this.light, camera: this.camera });
+    await step(0.975, 'Remembering the old stories'); this.grace = new GraceScenes(this.assets, this.q, this.ctx); await this.grace.build(); this.grace.attach(this.scene);
     if (this.lite) this.scene.traverse((o) => { if (o.material) o.material = liteMaterial(o.material); }); else this.post = new PostProcessing(this.renderer, this.scene, this.camera, this.q);
     this.small = []; for (const z of this.ctx.zones) z.g.traverse((o) => { if (o.userData.reach) this.small.push(o); }); this.seen = new THREE.Vector3(1e9, 0, 0);
     await step(0.98, 'Preparing the light'); await this.warm();
@@ -36,7 +38,7 @@ export class SceneManager {
     r.setRenderTarget(null); this.draw(0.01, 0);
     for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } warming.on = false;
     this.scene.traverse((o) => { if (o === c || o.isLight || o === this.light.sun.target) return; o.updateMatrix(); o.matrixAutoUpdate = false; });
-    this.w = 0; this.resize();
+    this.grace.ready(); this.w = 0; this.resize();
   }
   draw(dt, ray) { if (this.post) this.post.render(dt, G.uSunDir.value, ray); else this.renderer.render(this.scene, this.camera); }
   resize() {
@@ -58,10 +60,10 @@ export class SceneManager {
     if (a > (this.lite ? 0.036 : 0.0196) && this.rung < steps.length) { this.held = a; steps[this.rung++][0](); this.resize(); }
   }
   frame(dt, snap = false) {
-    if (this.lost) return; const c = this.camera, p = c.position, x = this.ctx, t = (G.uTime.value += dt); this.shown = true; c.updateMatrixWorld(); this.light.update(p, dt, x, snap); const inn = G.uIn.value;
+    if (this.lost) return; const c = this.camera, p = c.position, x = this.ctx, t = (G.uTime.value += dt); this.shown = true; c.updateMatrixWorld(); G.uEye.value.copy(p); this.light.update(p, dt, x, snap); const inn = G.uIn.value;
     for (const z of x.zones) z.g.visible = p.z > z.z0 - z.far && p.z < z.z1 + z.far; x.terrain.visible = this.sky.visible = inn < 0.97; x.veg.visible = inn < 0.9 && p.z > -640; x.veg.userData.update(p); x.mist.visible = x.birds.visible = inn < 0.5; x.fire.update(t, dt, p, 1.1 + inn * 0.1, snap); for (const f of x.updates) f(Math.min(dt, 0.1), p);
     if (snap || this.seen.distanceToSquared(p) > 4) { this.seen.copy(p); const outside = p.z > -478 && p.y < YP + 7; // the temple walls hide whatever stands low behind them
-      for (const o of this.small) o.visible = !(outside && o.boundingSphere.center.z < -491 && Math.abs(o.boundingSphere.center.x) < 33 && o.boundingSphere.center.y < YP + 6) && o.boundingSphere.center.distanceTo(p) - o.boundingSphere.radius < o.userData.reach * (this.q.orn ?? 1); }
+      for (const o of this.small) o.visible = !(outside && o.boundingSphere.center.z < -491 && Math.abs(o.boundingSphere.center.x) < 33 && o.boundingSphere.center.y < YP + 6) && o.boundingSphere.center.distanceTo(p) - o.boundingSphere.radius < o.userData.reach && o.boundingSphere.center.distanceTo(p) + o.boundingSphere.radius > o.userData.from * 0.64; }
     for (const w of x.waters) w.userData.update(p, this.q.live !== 0 && inn < 0.5); x.dust.material.uniforms.uAmt.value = 0.22 + inn * 0.12;
     this.renderer.info.reset();
     if (this.post) { const u = this.post.grade.uniforms; u.uFade.value = this.fade; u.uWarm.value = this.light.warm; this.post.bloom.strength = 0.16 - inn * 0.03; } else { this.veil ??= document.getElementById('veil'); const f = this.fade.toFixed(3); if (f !== this.lf) { this.lf = f; this.veil.style.opacity = f; } }
