@@ -1,0 +1,40 @@
+// Assembles the whole continuous world in stages so that the loading screen can report real progress.
+import * as THREE from 'three';
+import { Builder } from '../core/geo.js';
+import { buildTerrain } from '../environments/Terrain.js';
+import { buildVegetation } from '../environments/Vegetation.js';
+import { buildFoothills } from '../environments/Foothills.js';
+import { buildAlipiri } from '../environments/Alipiri.js';
+import { buildSevenHills } from '../environments/SevenHills.js';
+import { buildForest } from '../environments/TirumalaForest.js';
+import { buildTemple } from '../environments/TempleComplex.js';
+import { buildVimana } from '../environments/AnandaNilayam.js';
+import { buildSanctum } from '../environments/Sanctum.js';
+import { buildPilgrims } from '../environments/Pilgrims.js';
+import { loadFigures } from '../environments/Architecture.js';
+import { buildMist } from '../effects/VolumetricFog.js';
+import { noReflect } from '../effects/Water.js';
+import { Fire } from '../effects/Fire.js';
+import { buildDust, buildSmoke } from '../effects/DivineParticles.js';
+import { buildBirds } from '../effects/Birds.js';
+
+export async function buildWorld({ scene, assets, q, step, lighting, camera }) {
+  const fire = new Fire(), ctx = { assets, q, fire, camera, smoke: [], waters: [], updates: [], zones: [] };
+  await step(0.08, 'Raising the hills'); ctx.terrain = buildTerrain(assets, q); scene.add(ctx.terrain);
+  await step(0.22, 'Carving stone and gold'); for (const n of assets.tex.names()) { assets.tex.bake(n); } assets.library(); assets.setInteriorEnv(lighting.roomEnv()); await assets.loadExternal();
+  await step(0.30, 'Shaping the guardians'); ctx.figs = await loadFigures(q.sdf);
+  // each area is its own group with its own builder, so distant areas can be switched off whole
+  const area = async (p, text, fns, z0, z1, far) => { await step(p, text); const g = new THREE.Group(); ctx.group = g; ctx.B = new Builder(assets.mats); ctx.B.lite = !q.ao; for (const f of fns) await f(ctx); ctx.B.build(g); scene.add(g); ctx.zones.push({ g, z0, z1, far }); };
+  await area(0.36, 'Laying the road from Tirupati', [buildFoothills], 440, 980, 420);
+  await area(0.42, 'Setting the steps of Alipiri', [buildAlipiri], 180, 530, 900);
+  await area(0.52, 'Opening the seven hills', [buildSevenHills], -400, 640, 1000);
+  await area(0.58, 'Leading water to the tirthas', [buildForest], -430, 190, 330);
+  await area(0.66, 'Raising the temple', [buildTemple], -620, -420, 620);
+  await area(0.76, 'Gilding the Ananda Nilayam', [buildVimana], -580, -550, 640);
+  await area(0.82, 'Lighting the sanctum', [buildSanctum], -575, -533, 90);
+  await area(0.88, 'Welcoming pilgrims', [buildPilgrims], -540, 530, 700);
+  await step(0.92, 'Planting the forest'); const veg = buildVegetation(assets, q); scene.add(veg); ctx.veg = veg;
+  await step(0.97, 'Letting in the morning'); ctx.mist = buildMist(q); ctx.dust = buildDust(q); ctx.birds = buildBirds(q); scene.add(ctx.mist, ctx.dust, ctx.birds, buildSmoke(ctx.smoke), fire.build(5));
+  scene.add(...ctx.rootLights); noReflect.push(ctx.mist, ctx.dust, scene.getObjectByName('smoke'));
+  return ctx;
+}

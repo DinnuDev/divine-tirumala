@@ -1,0 +1,39 @@
+// Choreographed camera. GSAP drives time; position and gaze follow time-aware Catmull-Rom curves.
+import * as THREE from 'three';
+import { gsap } from 'gsap';
+import { SHOTS, INTRO, CHAPTERS } from '../data/journey.js';
+
+const V = THREE.Vector3;
+function track(keys) {
+  let acc = 0; const T = keys.map((k, i) => (acc += i ? k.t : 0)), P = keys.map((k) => new V(...k.p)), L = keys.map((k) => new V(...k.l)), n = keys.length;
+  const tan = (A, i) => { if (i === 0 || i === n - 1) return new V(); const a = A[i].clone().sub(A[i - 1]).divideScalar(T[i] - T[i - 1]), b = A[i + 1].clone().sub(A[i]).divideScalar(T[i + 1] - T[i]); return a.lerp(b, (T[i] - T[i - 1]) / (T[i + 1] - T[i - 1])); };
+  const tp = P.map((_, i) => tan(P, i)), tl = L.map((_, i) => tan(L, i));
+  const her = (A, tA, i, u, h, out) => { const u2 = u * u, u3 = u2 * u; return out.set(0, 0, 0).addScaledVector(A[i], 2 * u3 - 3 * u2 + 1).addScaledVector(tA[i], (u3 - 2 * u2 + u) * h).addScaledVector(A[i + 1], -2 * u3 + 3 * u2).addScaledVector(tA[i + 1], (u3 - u2) * h); };
+  return { T, dur: acc, keys, sample(t, p, l) { let i = 0; while (i < n - 2 && t >= T[i + 1]) i++; const h = T[i + 1] - T[i], u = THREE.MathUtils.clamp((t - T[i]) / h, 0, 1); her(P, tp, i, u, h, p); her(L, tl, i, u, h, l); const s = u * u * (3 - 2 * u); return { fov: keys[i].fov + (keys[i + 1].fov - keys[i].fov) * s, i, u }; } };
+}
+export class CameraController {
+  constructor(camera, app) { this.camera = camera; this.app = app; this.look = new V(0, 60, 0); this.tracks = { intro: track(INTRO) }; for (const k in SHOTS) this.tracks[k] = track(SHOTS[k]); this.state = { t: 0 }; this.speed = 1; this.active = null; this.bob = 0; this.drift = 0; }
+  play(id, { from = 0, onKey, onDone } = {}) {
+    this.stop(); const tr = this.tracks[id]; this.active = id; this.state.t = from; this.onKey = onKey; let last = -1;
+    this.tween = gsap.to(this.state, { t: tr.dur, duration: Math.max(0.01, tr.dur - from), ease: 'none', onUpdate: () => { let i = 0; while (i < tr.T.length - 1 && this.state.t >= tr.T[i + 1] - 0.01) i++; while (last < i) { last++; if (tr.T[last] >= from - 0.01) onKey?.(tr.keys[last], last); } }, onComplete: () => { this.active = this.active === id ? 'hold:' + id : this.active; onDone?.(); } });
+    this.tween.timeScale(this.speed); return this.tween;
+  }
+  setSpeed(s) { this.speed = s; if (this.tween) gsap.to(this.tween, { timeScale: s, duration: 0.6 }); }
+  pause(p) { if (this.tween) { p ? gsap.to(this.tween, { timeScale: 0.0001, duration: 0.8 }) : gsap.to(this.tween, { timeScale: this.speed, duration: 0.8 }); } this.paused = p; }
+  stop() { this.tween?.kill(); this.tween = null; this.active = null; this.paused = false; }
+  // wider lens on tall screens so that towers still fit; slightly longer on very wide ones
+  lens(f) { const a = this.camera.aspect; return a < 1 ? Math.min(78, f * (1 + (1 - a) * 0.75)) : a > 2 ? f * Math.max(0.78, 1 - (a - 2) * 0.16) : f; }
+  update(dt) {
+    if (!this.active) { this.lift(0); return; } const id = this.active.replace('hold:', ''), tr = this.tracks[id], c = this.camera, s = tr.sample(this.state.t, c.position, this.look); this.drift += dt;
+    if (id === 'alipiri' && s.i > 4) { this.bob += dt * 5.2 * this.speed; c.position.y += Math.sin(this.bob) * 0.028; c.position.x += Math.sin(this.bob / 2) * 0.018; const st = Math.floor(this.bob / Math.PI / 2); if (st !== this.lastStep) { this.lastStep = st; if (!this.paused) this.app.audio.step('stone'); } }
+    const d = this.drift, k = id === 'sanctum' ? 0.0016 : 0.004, dist = c.position.distanceTo(this.look); this.tmp ??= new V(); this.tmp.copy(this.look).add(new V(Math.sin(d * 0.31) * dist * k, Math.sin(d * 0.23 + 1) * dist * k * 0.7, 0)); c.lookAt(this.tmp); const f = this.lens(s.fov); if (Math.abs(f - c.fov) > 0.01) { c.fov = f; c.updateProjectionMatrix(); }
+    this.lift(id === 'sanctum' ? THREE.MathUtils.smoothstep(this.state.t, tr.dur - 8, tr.dur) : 0);
+  }
+  // the last view makes room for the closing words: the figure moves up on tall screens, aside on wide ones
+  lift(k) {
+    const c = this.camera, el = (this.finalEl ??= document.getElementById('final')), tall = c.aspect < 1.1, up = k && tall ? k * THREE.MathUtils.clamp((el.offsetHeight / innerHeight) * 0.66, 0.13, 0.24) : 0, side = k && !tall ? k * (innerHeight < 500 ? 0.11 : c.aspect < 1.9 ? 0.05 : 0) : 0;
+    if (up === this.up && side === this.side && c.aspect === this.la) return; this.up = up; this.side = side; this.la = c.aspect;
+    if (up || side) c.setViewOffset(1000 * c.aspect, 1000, -1000 * c.aspect * side, 1000 * up, 1000 * c.aspect, 1000); else c.clearViewOffset();
+  }
+}
+export { CHAPTERS };

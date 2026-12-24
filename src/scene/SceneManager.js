@@ -1,0 +1,65 @@
+// Renderer, frame loop, adaptive resolution, and per-frame updates of the world.
+import * as THREE from 'three';
+import { G } from '../core/shared.js';
+import { PRESETS } from '../core/quality.js';
+import { pathX } from '../core/layout.js';
+import { AssetManager } from '../assets/AssetManager.js';
+import { buildSky } from '../effects/Clouds.js';
+import { Lighting } from './Lighting.js';
+import { PostProcessing } from './PostProcessing.js';
+import { warming } from '../effects/Water.js';
+import { buildWorld } from './Environment.js';
+
+export class SceneManager {
+  constructor(canvas, quality) {
+    this.canvas = canvas; this.quality = quality; this.q = { ...PRESETS[quality] };
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false })); globalThis.__tirumalaRenderer = r;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
+    this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0xffffff, 0.001); this.camera = new THREE.PerspectiveCamera(40, 1, 0.12, 4200); this.scene.add(this.camera); this.sky = buildSky(); this.scene.add(this.sky);
+    this.assets = new AssetManager(r, this.q); this.light = new Lighting(this.scene, r, this.q, this.sky); this.scale = 1; this.ft = []; this.fade = 1; this.pathX = pathX;
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.onLost?.(); });
+    const again = () => { cancelAnimationFrame(this.rz); this.rz = requestAnimationFrame(() => this.resize()); };
+    if (globalThis.ResizeObserver) new ResizeObserver(again).observe(canvas); addEventListener('resize', again); addEventListener('orientationchange', () => { again(); setTimeout(again, 350); });
+  }
+  async build(step) {
+    await step(0.03, 'Lighting the lamp'); this.light.bakeEnv(); this.ctx = await buildWorld({ scene: this.scene, assets: this.assets, q: this.q, step, lighting: this.light, camera: this.camera });
+    this.post = new PostProcessing(this.renderer, this.scene, this.camera, this.q); this.small = []; for (const z of this.ctx.zones) z.g.traverse((o) => { if (o.userData.reach) this.small.push(o); }); this.seen = new THREE.Vector3(1e9, 0, 0);
+    await step(0.98, 'Preparing the light'); await this.warm();
+  }
+  // Compile every shader and send every mesh to the graphics card now, so nothing stalls on the way.
+  async warm() {
+    const r = this.renderer, was = [], c = this.camera; warming.on = true;
+    this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    c.position.set(0, 120, 200); c.updateMatrixWorld(); this.light.update(c.position, 0.01, this.ctx, true); this.post.setSize(64, 36, 1); r.setRenderTarget(this.post.scenePass.rt);
+    try { await Promise.race([r.compileAsync(this.scene, c), new Promise((ok) => setTimeout(ok, 20000))]); } catch (e) { console.warn('Shaders will compile on first use', e); }
+    r.setRenderTarget(null); this.post.render(0.01, G.uSunDir.value, 0);
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } warming.on = false;
+    this.scene.traverse((o) => { if (o === c || o.isLight || o === this.light.sun.target) return; o.updateMatrix(); o.matrixAutoUpdate = false; });
+    this.resize();
+  }
+  resize() {
+    const w = Math.max(1, this.canvas.clientWidth || innerWidth), h = Math.max(1, this.canvas.clientHeight || innerHeight), d = Math.min(devicePixelRatio || 1, this.q.dpr, Math.sqrt(this.q.px / (w * h))) * this.scale;
+    if (w === this.w && h === this.h && Math.abs(d - this.d) < 0.004 && this.post === this.sized) return; this.w = w; this.h = h; this.d = d; this.sized = this.post;
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false); this.post?.setSize(w, h, d); if (this.ctx) this.ctx.dust.material.uniforms.uPx.value = d;
+    if (this.post && this.shown && !this.lost) { this.renderer.info.reset(); this.post.render(0, G.uSunDir.value, this.light.ray); } // never show a cleared canvas
+  }
+  setQuality(k) { // resolution, occlusion, shafts, reflections and shadows change at once; geometry on next load
+    const p = PRESETS[k]; this.quality = k; Object.assign(this.q, { dpr: p.dpr, px: p.px, ao: p.ao, rays: p.rays, shadow: p.shadow, msaa: p.msaa, bloom: p.bloom, live: p.reflect }); this.scale = 1; this.rung = 0; this.held = null; this.settled = false; this.ft = []; const s = this.light.sun.shadow; s.mapSize.set(p.shadow, p.shadow); s.map?.dispose(); s.map = null; s.needsUpdate = true; this.post.dispose(); this.post = new PostProcessing(this.renderer, this.scene, this.camera, this.q); this.resize();
+  }
+  // If frames run long, step down once, look again, and stop as soon as it is smooth. A step that does not help is undone.
+  adapt(dt) {
+    if (dt > 0.2 || document.hidden) { this.ft = []; return; } if (this.settled) return; this.ft.push(dt); if (this.ft.length < 75) return;
+    const a = this.ft.slice(12).sort((x, y) => x - y)[34]; this.ft = [];
+    const P = this.post, steps = [[() => (this.scale = 0.86), () => (this.scale = 1)], [() => (P.scenePass.ao = false), () => (P.scenePass.ao = !!this.q.ao)], [() => (this.scale = 0.74), () => (this.scale = 0.86)], [() => (this.q.live = 0), () => (this.q.live = 1)], [() => (P.rays = false), () => (P.rays = this.q.rays)], [() => (this.scale = 0.62), () => (this.scale = 0.74)], [() => (P.bloom.enabled = false), () => (P.bloom.enabled = this.q.bloom)]];
+    this.rung ??= 0; this.dud ??= 0;
+    if (this.held && a > this.held * 0.96) { if (++this.dud >= 3) { while (this.rung > 0 && this.dud-- > 0) steps[--this.rung][1](); this.settled = true; this.resize(); return; } } else this.dud = 0; // fixed frame rate or processor limit: keep the picture instead
+    if (a > 0.0196 && this.rung < steps.length) { this.held = a; steps[this.rung++][0](); this.resize(); }
+  }
+  frame(dt, snap = false) {
+    if (this.lost) return; const c = this.camera, p = c.position, x = this.ctx, t = (G.uTime.value += dt); this.shown = true; c.updateMatrixWorld(); this.light.update(p, dt, x, snap); const inn = G.uIn.value;
+    for (const z of x.zones) z.g.visible = p.z > z.z0 - z.far && p.z < z.z1 + z.far; x.terrain.visible = this.sky.visible = inn < 0.97; x.veg.visible = inn < 0.9 && p.z > -640; x.veg.userData.update(p); x.mist.visible = x.birds.visible = inn < 0.5; x.fire.update(t, dt, p, 1.1 + inn * 0.1, snap); for (const f of x.updates) f(Math.min(dt, 0.1), p);
+    if (snap || this.seen.distanceToSquared(p) > 4) { this.seen.copy(p); for (const o of this.small) o.visible = o.boundingSphere.center.distanceTo(p) - o.boundingSphere.radius < o.userData.reach; }
+    for (const w of x.waters) w.userData.update(p, this.q.live !== 0 && inn < 0.5); x.dust.material.uniforms.uAmt.value = 0.22 + inn * 0.12;
+    this.post.grade.uniforms.uFade.value = this.fade; this.post.grade.uniforms.uWarm.value = this.light.warm; this.post.bloom.strength = 0.16 - inn * 0.03; this.renderer.info.reset(); this.post.render(dt, G.uSunDir.value, this.light.ray);
+  }
+}
