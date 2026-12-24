@@ -8,6 +8,7 @@ const MIX = {
   hills: { wind: 0.62, birds: 0.35, forest: 0.18, water: 0.12, crowd: 0, drone: 0.42, melody: 0.5, bells: 0.06 },
   forest: { wind: 0.26, birds: 0.8, forest: 0.4, water: 0.05, crowd: 0, drone: 0.3, melody: 0.35, bells: 0.2 },
   temple: { wind: 0.12, birds: 0.25, forest: 0.05, water: 0, crowd: 0.42, drone: 0.62, melody: 0.7, bells: 0.55 },
+  grace: { wind: 0.1, birds: 0.12, forest: 0.1, water: 0, crowd: 0, drone: 0.85, melody: 0.75, bells: 0.22 },
   sanctum: { wind: 0, birds: 0, forest: 0, water: 0, crowd: 0.05, drone: 0.72, melody: 0.55, bells: 0.4 },
 };
 export class AudioManager {
@@ -38,6 +39,10 @@ export class AudioManager {
     if (kind === 0) { const n = 4 + ((Math.random() * 4) | 0); for (let i = 0; i < n; i++) note(t0 + i * 0.62, 780 + i * 42, 1080 + i * 58, 0.36, 0.09); } // koel, rising call
     else if (kind === 1) { const b = rnd(3200, 4400); for (let i = 0; i < 7; i++) note(t0 + i * 0.11, b * rnd(0.9, 1.15), b * rnd(0.85, 1.25), 0.07, 0.05); } else if (kind === 2) { for (let i = 0; i < 9; i++) note(t0 + i * 0.34, 640, 610, 0.13, 0.055); } // barbet
     else { const b = rnd(2100, 2700); note(t0, b, b * 1.4, 0.16, 0.06); note(t0 + 0.2, b * 1.3, b * 0.95, 0.22, 0.06); note(t0 + 0.5, b * 1.1, b * 1.5, 0.18, 0.05); } }
+  // a slow chord that rises and falls under a scene: Sa, Pa, Sa', Ga', with a breath of the hall around it
+  swell(d = 14, v = 0.16) { if (!this.ready) return; const c = this.ctx, t = c.currentTime + 0.05, out = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(420, t); lp.frequency.linearRampToValueAtTime(1700, t + d * 0.5); lp.frequency.linearRampToValueAtTime(380, t + d); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(v, t + d * 0.42); out.gain.linearRampToValueAtTime(v * 0.8, t + d * 0.65); out.gain.linearRampToValueAtTime(0, t + d); lp.connect(out); out.connect(this.mus); const w = c.createGain(); w.gain.value = 1.2; out.connect(w).connect(this.rev); this.sw = out;
+    for (const [r, a] of [[1, 0.5], [1.5, 0.34], [2, 0.3], [2.5, 0.2], [3, 0.14], [4, 0.09]]) for (const e of [0.9975, 1.0025]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = this.sa * r * e; g.gain.value = a * 0.5; o.connect(g).connect(lp); o.start(t); o.stop(t + d + 0.1); } }
+  hush() { if (this.sw) { const n = this.ctx.currentTime; this.sw.gain.cancelScheduledValues(n); this.sw.gain.setTargetAtTime(0, n, 0.5); this.sw = null; } }
   step(kind) { if (!this.ready || this.muted) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = kind === 'stone' ? 'bandpass' : 'lowpass'; f.frequency.value = kind === 'stone' ? rnd(520, 760) : rnd(320, 520); f.Q.value = 0.9; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(rnd(0.10, 0.15), t + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + (kind === 'stone' ? 0.11 : 0.19)); s.connect(f).connect(g).connect(this.amb); if (this.zone === 'temple' || this.zone === 'sanctum') { const w = c.createGain(); w.gain.value = 0.5; g.connect(w).connect(this.rev); } s.start(t, rnd(0, 4), 0.3); }
   schedule() { // look-ahead loop: drone cycle, birds, bells, and a slow wandering melody
     const c = this.ctx; this.melG = c.createGain(); this.melG.gain.value = 0; this.melG.connect(this.mus); this.layers.melody = [this.melG, 0.3]; let nd = c.currentTime + 0.3, nm = c.currentTime + 6, nb = c.currentTime + 2, nl = c.currentTime + 5, deg = 5; const cyc = [0.749, 1, 1, 0.5];
