@@ -2,6 +2,7 @@ import { CHAPTERS } from '../data/journey.js';
 import { GRACE } from '../data/graceScenes.js';
 import { PRESETS, isMobile } from '../core/quality.js';
 import { canFill, isFull, fill, leave, toggle, onChange } from './FullScreen.js';
+import { canInstall, install, installed, onInstall, steps } from './Install.js';
 import { JourneyProgress } from './JourneyProgress.js';
 
 const $ = (i) => document.getElementById(i);
@@ -21,6 +22,8 @@ export class Interface {
     if (canFill) { full.onclick = async () => { const was = isFull(); await toggle(); if (!was && !isFull()) this.toast('This window does not allow full screen. Open the page in its own tab.'); }; box.onchange = () => { app.full = box.checked; app.save(); app.full ? fill() : leave(); }; onChange(sync); sync(); } else { full.hidden = true; box.closest('label').hidden = true; }
     const inv = $('s-invert'), gr = $('s-grace'); inv.onchange = () => { app.invert = app.nav.invert = inv.checked; app.save(); }; gr.onchange = () => { app.graceOn = gr.checked; app.save(); };
     GRACE.forEach((g, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scene'; b.textContent = g.title; b.onclick = () => { this.settings(false); app.showGrace(k); }; $('scenes').append(b); }); $('skipgrace').onclick = () => app.skipGrace();
+    const how = $('howto'), ask = async () => { if (await install()) this.toast('Installed. Open Tirumala from your apps.'); }; $('install0').onclick = $('install1').onclick = ask;
+    onInstall(() => { const on = canInstall() && !installed(), t = steps(); $('install0').hidden = $('install1').hidden = !on; how.textContent = t; how.hidden = !t; });
     this.syncSound();
   }
   grace(g) { const c = $('gracecard'); c.classList.toggle('on', !!g); $('skipgrace').hidden = !g; if (g) { c.querySelector('h2').textContent = g.title; c.querySelector('.src').textContent = g.src; this.settings(false); } this.apply(); }
