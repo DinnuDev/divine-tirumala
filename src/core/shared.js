@@ -9,6 +9,7 @@ const noiseTexture = () => {
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 };
 export const G = {
+  uEye: { value: new THREE.Vector3() }, // where the visitor is; also used while drawing shadows and reflections
   uNoise: { value: noiseTexture() },
   uTime: { value: 0 },
   uHaze: { value: 0.0009 }, // uniform aerial haze, per metre
@@ -26,6 +27,20 @@ THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vAir;\n#endif
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vAir = transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n varying vec3 vAir;\n' + atmosphere + '\n#endif';
 THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = applyAtmosphere(gl_FragColor.rgb, vAir, cameraPosition);\n#endif';
+
+// Every repeated item grows in and shrinks away by its own distance, so nothing ever appears all at once.
+// aR.x: it takes over from a finer version beyond this distance. aR.y: it is gone beyond this distance. 0 = not used.
+THREE.ShaderChunk.batching_pars_vertex += '\n#ifdef USE_INSTANCING\n attribute vec2 aR; uniform vec3 uEye;\n#endif';
+THREE.ShaderChunk.project_vertex = `#ifdef USE_INSTANCING
+ { float dE = distance((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz, uEye);
+   if (aR.y > 0.0) transformed *= 1.0 - smoothstep(aR.y * 0.80, aR.y, dE);
+   if (aR.x > 0.0) transformed *= smoothstep(aR.x * 0.64, aR.x * 0.80, dE); }
+#endif\n` + THREE.ShaderChunk.project_vertex;
+// one value for the whole mesh: an instanced attribute that never advances
+export function reachOf(geo, near = 0, far = 0) {
+  const g = new THREE.BufferGeometry(); for (const k in geo.attributes) if (k !== 'aR') g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); geo.boundingSphere ?? geo.computeBoundingSphere(); g.boundingSphere = geo.boundingSphere;
+  g.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array([near, far]), 2, false, 1048576)); return g;
+}
 
 // Lamps out of reach contribute nothing, so skip their shading entirely.
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,');

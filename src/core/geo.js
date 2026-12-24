@@ -1,6 +1,8 @@
 // Geometry kit: mitred moulding sweeps, box-projected UVs, and a builder that merges static
 // geometry per material and gathers repeated ornament into instanced meshes.
 import * as THREE from 'three';
+import { reachOf } from './shared.js';
+import { carving } from './relief.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const V = THREE.Vector3;
@@ -55,9 +57,9 @@ function flip(g) {
 }
 
 // How finely turned and curved parts are cut; set once from the quality preset
-export const detail = { k: 1 };
+export const detail = { k: 1, relief: [12, 16] };
 export class Builder {
-  constructor(mats) { this.m = mats; this.lists = {}; this.insts = new Map(); this.mirrors = new Map(); this.base = new THREE.Matrix4(); this.stack = []; }
+  constructor(mats) { this.m = mats; this.lists = {}; this.insts = new Map(); this.mirrors = new Map(); this.base = new THREE.Matrix4(); this.stack = []; this.orn = 1; this.near = 1; }
   push(m) { this.stack.push(this.base.clone()); this.base.multiply(m); return this; }
   pop() { this.base = this.stack.pop(); return this; }
   add(mat, geo, matrix, color) {
@@ -69,7 +71,7 @@ export class Builder {
   inst(mat, geo, matrix, color) {
     const m = this.base.clone(); if (matrix) m.multiply(matrix);
     if (m.determinant() < 0) { // instancing cannot flip winding, so mirrored items get a mirrored geometry
-      let g = this.mirrors.get(geo); if (!g) { g = geo.index ? geo.toNonIndexed() : geo.clone(); g.userData = { ...geo.userData }; g.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)); flip(g); this.mirrors.set(geo, g); }
+      let g = this.mirrors.get(geo); if (!g) { const turn = (x) => { const y = x.index ? x.toNonIndexed() : x.clone(); y.userData = { ...x.userData }; y.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)); flip(y); return y; }; g = turn(geo); if (geo.userData.fine) g.userData.fine = turn(geo.userData.fine); this.mirrors.set(geo, g); }
       m.multiply(new THREE.Matrix4().makeScale(-1, 1, 1)); geo = g;
     }
     let byMat = this.insts.get(geo); if (!byMat) this.insts.set(geo, (byMat = {}));
@@ -82,17 +84,23 @@ export class Builder {
       const g = mergeGeometries(this.lists[k]); this.lists[k].forEach((x) => x.dispose());
       const mesh = new THREE.Mesh(g, this.m[k]); mesh.castShadow = mesh.receiveShadow = shadow; mesh.name = k; group.add(mesh);
     }
-    const c = new THREE.Color(), CELL = 38;
+    const c = new THREE.Color(), CELL = 26;
     for (const [geo, byMat] of this.insts) for (const k in byMat) {
       const all = byMat[k], g = prep(geo, this.m[k].userData.uvScale ?? 1), anyCol = all.some((l) => l[1] != null); g.computeBoundingSphere();
-      // repeated ornament is split by location, so that what is off screen or too small to see is never drawn
-      const cells = new Map(); for (const l of all) { const e = l[0].elements, id = !local && all.length > 36 ? Math.floor(e[12] / CELL) + ',' + Math.floor(e[14] / CELL) : ''; if (!cells.has(id)) cells.set(id, []); cells.get(id).push(l); }
-      for (const list of cells.values()) {
-        const mesh = new THREE.InstancedMesh(g, this.m[k], list.length); let big = 0;
-        list.forEach(([m, col], i) => { mesh.setMatrixAt(i, m); big = Math.max(big, m.getMaxScaleOnAxis()); if (anyCol) mesh.setColorAt(i, c.set(col ?? 0xffffff)); });
-        const r = g.boundingSphere.radius * big; if (!local) mesh.userData.reach = Math.max(45, r * 520);
-        mesh.receiveShadow = shadow; mesh.castShadow = shadow && !local && r > (this.lite ? 1.1 : 0.62); mesh.computeBoundingSphere(); mesh.name = 'i_' + k; group.add(mesh);
-      }
+      // repeated ornament is split by location, so that what is off screen is never drawn. Items that carry a
+      // finer model (userData.fine) show it close by and hand over to the plain one with distance.
+      const fine = !local && geo.userData.fine ? prep(geo.userData.fine, this.m[k].userData.uvScale ?? 1) : null, hand = fine ? geo.userData.fineAt * this.near : 0; fine?.computeBoundingSphere();
+      const split = (size) => { const cells = new Map(); for (const l of all) { const e = l[0].elements, id = !local && all.length > 24 ? Math.floor(e[12] / size) + ',' + Math.floor(e[14] / size) + (size < CELL ? ',' + Math.floor(e[13] / size) : '') : ''; if (!cells.has(id)) cells.set(id, []); cells.get(id).push(l); } return cells.values(); };
+      const lay = (lists, which) => { for (const list of lists) {
+        let big = 0; for (const [m] of list) big = Math.max(big, m.getMaxScaleOnAxis());
+        const r = g.boundingSphere.radius * big, far = local ? 0 : Math.max(45, r * 520 * this.orn);
+        const put = (src, a, b) => {
+          const mesh = new THREE.InstancedMesh(local ? src : reachOf(src, a, b), this.m[k], list.length); list.forEach(([m, col], i) => { mesh.setMatrixAt(i, m); if (anyCol) mesh.setColorAt(i, c.set(col ?? 0xffffff)); });
+          if (!local) { mesh.userData.reach = b; mesh.userData.from = a; } mesh.receiveShadow = shadow; mesh.castShadow = shadow && !local && src !== fine && r > (this.lite ? 1.1 : 0.62); mesh.computeBoundingSphere(); mesh.name = 'i_' + k; group.add(mesh);
+        };
+        if (which) put(fine, 0, hand); else put(g, hand, far);
+      } };
+      lay(split(CELL), 0); if (fine) lay(split(this.lite ? 16 : 8), 1);
     }
     this.lists = {}; this.insts.clear();
     return group;
@@ -150,10 +158,16 @@ export const PROF = {
   kapota: [[0, 0], [0.12, 0], [0.14, 0.1], [0.22, 0.14], [0.92, 0.02], [1, 0.1], [0.97, 0.28], [0.78, 0.5], [0.45, 0.66], [0.16, 0.72], [0.16, 0.84], [0.3, 0.86], [0.3, 1]],
   cap: [[0, 0], [0.4, 0.15], [1, 0.4], [1, 0.62], [0.55, 0.8], [0.55, 1]],
 };
-// Vertical face carrying whole registers of the carved-figure texture
-export function panel(w, h, registers = 1, niches = null) {
-  const g = new THREE.PlaneGeometry(w, h), u = g.attributes.uv, k = niches ?? Math.max(1, Math.round((w / (h / registers)) * 1.35));
-  for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) * k) / 4, (u.getY(i) * registers) / 2);
+// Vertical face carrying whole registers of the carved figures. The relief is real geometry: every
+// figure, arch and pilaster stands out of the wall. fineness scales the grid; 0 leaves it flat.
+export function panel(w, h, registers = 1, niches = null, fineness = 1) {
+  const k = niches ?? Math.max(1, Math.round((w / (h / registers)) * 1.35)), nx = fineness ? Math.max(4, Math.round(detail.relief[0] * fineness)) * k : 1, ny = fineness ? Math.max(5, Math.round(detail.relief[1] * fineness)) * registers : 1;
+  const g = new THREE.PlaneGeometry(w, h, nx, ny), u = g.attributes.uv, p = g.attributes.position, n = g.attributes.normal, dep = Math.min(0.10, (w / k) * 0.11), eu = 0.25 / Math.max(nx / k, 1), ev = 0.5 / Math.max(ny / registers, 1);
+  const H = (a, b) => (a < 0.002 || a > k / 4 - 0.002 ? 0 : carving(a, b));
+  for (let i = 0; i < u.count; i++) {
+    const a = (u.getX(i) * k) / 4, b = (u.getY(i) * registers) / 2; u.setXY(i, a, b); if (!fineness) continue;
+    p.setZ(i, H(a, b) * dep); const sx = ((H(a + eu * 0.5, b) - H(a - eu * 0.5, b)) * dep) / (eu * 4 * (w / k)), sy = ((H(a, b + ev * 0.5) - H(a, b - ev * 0.5)) * dep) / (ev * 2 * (h / registers)), l = Math.hypot(sx, sy, 1); n.setXYZ(i, -sx / l, -sy / l, 1 / l);
+  }
   g.userData.keepUV = true; return g;
 }
 export function lathe(pts, seg = 24, mod) {

@@ -50,6 +50,10 @@ export const FLATS = [
 export const OVERLOOK = { z: 62, r: 7 };
 FLATS.push({ x: pathX(62) - 13, z: 62, r: 9, y: pathY(62), b: 9 });
 
+// the potters' hamlet beside the approach road
+export const HAMLET = { x: -46, z: 735, y: natural(-46, 735) };
+FLATS.push({ x: HAMLET.x, z: HAMLET.z, r: 10, y: HAMLET.y + 0.12, b: 9 });
+
 export const BRANCHES = [ // side paths: from the main path to a shrine
   { z: -185, x1: -58, y1: YP - 5 },
   { z: -285, x1: 60, y1: YP - 4 },
@@ -144,7 +148,9 @@ const CLEAR = [
   { x: -1, z: -524, hx: 48, hz: 100 }, { x: 74, z: -474, hx: 36, hz: 52 },
   { x: -74, z: -185, r: 14.5 }, { x: 74, z: -285, r: 22 },
 ];
+const OPEN = [[38, 760, 25], [-66, -181, 9], [-57, -177, 7], [-46, 735, 9], [-38, 742, 6]];
 export function clearD(x, z) {
+  for (const c of OPEN) { const d = Math.hypot(x - c[0], z - c[1]) - c[2]; if (d < 0) return -9; } // open water and the ground where figures stand
   let d = 1e9;
   for (const f of CLEAR) d = Math.min(d, flatD(f, x, z));
   if (z < 470 && z > -430) d = Math.min(d, Math.abs(x - pathX(z)) - 5.2);
