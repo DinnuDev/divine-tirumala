@@ -9,6 +9,15 @@ varying vec3 vMask; // x = distance to the serpent ridge, y = distance along it,
 vec3 unpackN(vec4 t) { return t.xyz * 2.0 - 1.0; }
 struct Ground { vec3 col; vec3 nrm; float rough; };
 
+#ifdef LITE
+Ground shadeTerrain(float dist) {
+  vec3 n = normalize(vWn); float n1 = vnoise(vec3(vWp.xz * 0.021, 1.0)), c1 = vnoise(vec3(vWp.xz * 0.27, 2.0));
+  float cliff = smoothstep(0.40, 0.62, 1.0 - n.y + (n1 - 0.5) * 0.2 + (c1 - 0.5) * 0.24);
+  vec3 soil = texture2D(tSoil, vWp.xz * 0.12).rgb, rock = texture2D(tRock, vec2(abs(n.x) > abs(n.z) ? vWp.z : vWp.x, vWp.y + n1 * 5.0) * 0.03).rgb * mix(vec3(0.58, 0.60, 0.60), vec3(0.92, 0.76, 0.63), n1);
+  vec3 canopy = mix(vec3(0.02, 0.036, 0.012), vec3(0.10, 0.128, 0.036), smoothstep(0.15, 0.85, c1)); canopy = mix(canopy, vec3(0.13, 0.12, 0.045), smoothstep(0.6, 0.9, n1) * 0.5);
+  Ground g; g.col = mix(mix(soil, canopy, (1.0 - cliff) * vMask.z * mix(0.5, 1.0, smoothstep(30.0, 120.0, dist))), rock, cliff); g.nrm = n; g.rough = 1.0; return g;
+}
+#else
 Ground shadeTerrain(float dist) {
   vec3 n = normalize(vWn);
   float slope = 1.0 - n.y;
@@ -61,6 +70,8 @@ Ground shadeTerrain(float dist) {
   g.rough = mix(0.97, 0.86, cliff);
   return g;
 }
+
+#endif
 
 // A thread of light along the ridge that joins the seven hills: Adisesha, whose coils they are.
 vec3 serpentLight(float dist) {

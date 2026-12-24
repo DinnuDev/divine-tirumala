@@ -41,7 +41,11 @@ vec3 applyAtmosphere(vec3 col, vec3 v, vec3 cam) {
   float slab = abs(t) < 1e-3 ? 1.0 : (1.0 - exp(-clamp(t, -30.0, 30.0))) / t;
   // valley mist, broken up by slow drifting noise where the ray lands
   vec3 hit = cam + v;
+#ifdef LITE
+  float n = 0.5;
+#else
   float n = vnoise(vec3(hit.xz * 0.011 + uTime * 0.012, uTime * 0.02)) * 0.65 + vnoise(vec3(hit.xz * 0.031 - uTime * 0.017, 3.0)) * 0.35;
+#endif
   float mist = uMist * (0.35 + 1.4 * n) * exp(-max(cam.y - 6.0, -10.0) * ky) * slab * d;
   float haze = uHaze * d;
   float f = (1.0 - exp(-(mist + haze))) * (1.0 - uIn);
