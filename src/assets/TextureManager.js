@@ -9,7 +9,14 @@ const RELIEF = { granite: 1.1, ashlar: 2, plaster: 0.8, gold: 1.4, rock: 3, soil
 const BIG = new Set(['carved', 'goldCarved', 'rock']);
 
 const NORMAL = `precision highp float; in vec2 vUv; out vec4 outColor; uniform sampler2D tH; uniform float uTexel, uRelief;
-  void main() { float a = texture(tH, vUv).r, b = texture(tH, vUv + vec2(uTexel, 0.0)).r, c = texture(tH, vUv + vec2(0.0, uTexel)).r; outColor = vec4(normalize(vec3((a - b) * uRelief, (a - c) * uRelief, uTexel * 100.0)) * 0.5 + 0.5, 1.0); }`;
+  void main() { float a = texture(tH, vUv).r, b = texture(tH, vUv + vec2(uTexel, 0.0)).r, c = texture(tH, vUv + vec2(0.0, uTexel)).r; outColor = vec4(normalize(vec3((a - b) * uRelief, (a - c) * uRelief, uTexel * 100.0)) * 0.5 + 0.5, clamp(a, 0.0, 1.0)); }`;
+// Light mode has no normal maps, so the shape of the surface is painted into its colour: light from the
+// upper left on the slopes, and shade wherever the surroundings stand higher.
+const SHADE = `precision highp float; in vec2 vUv; out vec4 outColor; uniform sampler2D tH, tC; uniform float uTexel, uRelief, uPlain;
+  void main() { float h = texture(tH, vUv).r, e = uTexel; float dx = texture(tH, vUv + vec2(e, 0.0)).r - texture(tH, vUv - vec2(e, 0.0)).r, dy = texture(tH, vUv + vec2(0.0, e)).r - texture(tH, vUv - vec2(0.0, e)).r;
+    vec3 n = normalize(vec3(-dx * uRelief, -dy * uRelief, e * 200.0)); float s = dot(n, normalize(vec3(-0.42, 0.62, 0.62))) / 0.62, o = 0.0;
+    for (int i = 0; i < 12; i++) { float a = float(i) * 0.5236, r = (0.004 + 0.011 * fract(float(i) * 0.382)); o += max(texture(tH, vUv + vec2(cos(a), sin(a)) * r).r - h, 0.0); }
+    float k = clamp(mix(1.0, s, 0.72), 0.25, 1.55) * (1.0 - clamp(o / 12.0 * 1.5, 0.0, 0.62)); outColor = vec4(mix(texture(tC, vUv).rgb, vec3(0.84), uPlain) * k, 1.0); }`;
 const raw = (fragmentShader, uniforms) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'in vec3 position; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, uniforms, depthTest: false, depthWrite: false });
 
 export class TextureManager {
@@ -17,13 +24,14 @@ export class TextureManager {
     this.r = renderer; this.q = q; this.sets = {}; this.targets = [];
     this.aniso = Math.min(q.aniso ?? 8, renderer.capabilities.getMaxAnisotropy());
     this.quad = new FullScreenQuad(); this.mats = {};
+    this.shade = raw(SHADE, { tH: { value: null }, tC: { value: null }, uTexel: { value: 0 }, uRelief: { value: 1 }, uPlain: { value: 0 } });
     this.normals = raw(NORMAL, { tH: { value: null }, uTexel: { value: 0 }, uRelief: { value: 1 } });
   }
   names() { return Object.keys(IDS); }
   material(name) { return (this.mats[name] ??= raw(`#define MAT ${IDS[name]}\n` + src, { uMode: { value: 0 } })); }
   // compile all bakers side by side, so that loading does not wait for them one after another
   async prepare() {
-    const s = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2); for (const n of this.names()) s.add(new THREE.Mesh(g, this.material(n))); s.add(new THREE.Mesh(g, this.normals));
+    const s = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2); for (const n of this.names()) s.add(new THREE.Mesh(g, this.material(n))); s.add(new THREE.Mesh(g, this.q.lite ? this.shade : this.normals));
     s.traverse((o) => (o.frustumCulled = false)); try { await Promise.race([this.r.compileAsync(s, new THREE.Camera()), new Promise((ok) => setTimeout(ok, 30000))]); } catch { /* they compile on first use instead */ } g.dispose();
   }
   target(size, o = {}) {
@@ -33,11 +41,15 @@ export class TextureManager {
     if (this.sets[name]) return this.sets[name];
     const size = BIG.has(name) ? this.q.texBig : this.q.tex, m = this.material(name), prev = this.r.getRenderTarget(), tm = this.r.toneMapping; this.r.toneMapping = THREE.NoToneMapping;
     const draw = (rt, mat) => { this.quad.material = mat; this.r.setRenderTarget(rt); this.quad.render(this.r); return rt; }, keep = (rt) => { this.targets.push(rt); return rt.texture; }, set = { map: null, normalMap: null, orm: null };
-    m.uniforms.uMode.value = 0; set.map = keep(draw(this.target(size, { colorSpace: THREE.SRGBColorSpace }), m));
-    if (!this.q.lite) {
-      m.uniforms.uMode.value = 2; set.orm = keep(draw(this.target(size), m));
-      const h = this.target(size, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, anisotropy: 1 }); m.uniforms.uMode.value = 1; draw(h, m);
-      const u = this.normals.uniforms; u.tH.value = h.texture; u.uTexel.value = 1 / size; u.uRelief.value = RELIEF[name] * 0.12; set.normalMap = keep(draw(this.target(size), this.normals)); h.dispose();
+    const high = () => { const h = this.target(size, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, anisotropy: 1 }); m.uniforms.uMode.value = 1; return draw(h, m); }, SRGB = { colorSpace: THREE.SRGBColorSpace };
+    if (this.q.lite) {
+      const h = high(), c = this.target(size, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, anisotropy: 1 }), u = this.shade.uniforms; m.uniforms.uMode.value = 0; draw(c, m);
+      u.tH.value = h.texture; u.tC.value = c.texture; u.uTexel.value = 1 / size; u.uRelief.value = RELIEF[name] * 0.16; u.uPlain.value = 0; set.map = keep(draw(this.target(size, SRGB), this.shade));
+      if (name === 'carved') { u.uPlain.value = 1; set.shade = keep(draw(this.target(size, SRGB), this.shade)); } // relief alone, for plastered and silvered carving
+      h.dispose(); c.dispose();
+    } else {
+      m.uniforms.uMode.value = 0; set.map = keep(draw(this.target(size, SRGB), m)); m.uniforms.uMode.value = 2; set.orm = keep(draw(this.target(size), m));
+      const h = high(), u = this.normals.uniforms; u.tH.value = h.texture; u.uTexel.value = 1 / size; u.uRelief.value = RELIEF[name] * 0.12; set.normalMap = keep(draw(this.target(size), this.normals)); h.dispose();
     }
     this.r.setRenderTarget(prev); this.r.toneMapping = tm; return (this.sets[name] = set);
   }

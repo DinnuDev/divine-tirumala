@@ -24,6 +24,8 @@ export const store = {
 
 // strength of the close-up grain for each baked material
 const DETAIL = { granite: 0.7, ashlar: 0.75, plaster: 0.55, paving: 0.6, carved: 0.6, rock: 0.9, bark: 0.5, gold: 0.14, goldCarved: 0.14 };
+// how deep the relief looks, in metres, when parallax is on
+const DEPTH = { ashlar: 0.035, paving: 0.028, carved: 0.03, rock: 0.22, goldCarved: 0.025, granite: 0.012, plaster: 0.01 };
 const AMB = '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse *= AMB_D; reflectedLight.indirectSpecular *= AMB_S;';
 
 export class AssetManager {
@@ -38,10 +40,11 @@ export class AssetManager {
       map: t.map, normalMap: t.normalMap, roughnessMap: t.orm, metalnessMap: t.orm, aoMap: t.orm,
       roughness: 1, metalness: 1, vertexColors: true, ...rest,
     });
+    if (this.q.lite && rest.map === null && t.shade) m.map = t.shade;
     m.normalScale.set(normal, normal);
     m.name = name; m.userData.uvScale = scale;
-    const det = this.q.detail ? DETAIL[tex] ?? 0 : 0, grain = det ? this.tex.bake('granite').normalMap : null, out = !interior && !/gold|silk/i.test(tex);
-    if (interior || det) patch(m, `pbr${interior ?? ''}|${det}|${out}`, (s) => {
+    const deep = this.q.depth ? DEPTH[tex] ?? 0 : 0, det = this.q.detail ? DETAIL[tex] ?? 0 : 0, grain = det ? this.tex.bake('granite').normalMap : null, out = !interior && !/gold|silk/i.test(tex);
+    if (interior || det || deep) patch(m, `pbr${interior ?? ''}|${det}|${out}|${deep}`, (s) => {
       let f = s.fragmentShader; if (interior) f = f.replace('#include <lights_fragment_end>', AMB.replace('AMB_D', interior[0].toFixed(3)).replace('AMB_S', interior[1].toFixed(3)));
       if (det) { // close up: a finer grain over the baked relief. At any distance: weathering in world space, which also hides tiling
         s.uniforms.tGrain = { value: grain };
@@ -51,6 +54,25 @@ export class AssetManager {
           .replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale;
           vec2 gu = vNormalMapUv * 6.7, gx = dFdx(gu), gy = dFdy(gu); float nearBy = 1.0 - smoothstep(4.0, 24.0, length(vAir)); if (nearBy > 0.0) mapN.xy += (textureGrad(tGrain, gu, gx, gy).xy * 2.0 - 1.0) * ${det.toFixed(2)} * nearBy;
           normal = normalize(tbn * mapN);`); }
+      if (deep) f = f.replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>
+          vec2 flatUv() { return vNormalMapUv; }
+          vec2 pUv;
+          #define vMapUv pUv
+          #define vNormalMapUv pUv
+          #define vRoughnessMapUv pUv
+          #define vMetalnessMapUv pUv
+          #define vAoMapUv pUv`)
+        .replace('void main() {', `// Parallax: follow the eye ray down into the height map kept in the normal map's alpha, so that joints,
+          // chisel work and strata have depth and hide one another.
+          void sink() {
+            vec2 uv = flatUv(); pUv = uv; float dist = length(vAir), amt = 1.0 - smoothstep(9.0, 22.0, dist); vec2 gx = dFdx(uv), gy = dFdy(uv); if (amt <= 0.0) return;
+            vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), N = normalize(vNormal), a = cross(q1, N), b = cross(N, q0), V = normalize(vViewPosition);
+            float det = dot(q0, a); if (abs(det) < 1e-12) return; vec3 T = (a * gx.x + b * gy.x) / det, B = (a * gx.y + b * gy.y) / det; float nv = max(abs(dot(V, N)), 0.22); vec3 Vt = V - N * dot(V, N);
+            vec2 dir = -vec2(dot(Vt, T), dot(Vt, B)) / nv * ${deep.toFixed(3)} * amt; float n = mix(22.0, 9.0, nv), st = 1.0 / n, d = 0.0, h = 0.0, ph = 0.0;
+            for (int i = 0; i < 22; i++) { h = 1.0 - textureGrad(normalMap, uv + dir * d, gx, gy).a; if (h <= d || d >= 1.0) break; ph = h; d += st; }
+            float after = h - d, before = ph - d + st; d -= st * clamp(after / min(after - before, -1e-4), 0.0, 1.0); pUv = uv + dir * d;
+          }
+          void main() { sink();`);
       s.fragmentShader = f;
     });
     return (this.mats[name] = m);
