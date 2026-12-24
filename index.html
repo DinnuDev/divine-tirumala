@@ -44,6 +44,9 @@
   </div>
 </section>
 
+<div id="bars" aria-hidden="true"></div>
+<div id="gracecard" aria-live="polite"><p class="kick">A scene of grace</p><h2></h2><p class="src"></p></div>
+<button id="skipgrace" class="plain" type="button" hidden>Skip scene</button>
 <div id="caption" aria-live="polite"><p></p></div>
 <button id="skipintro" class="plain" type="button" hidden>Skip opening</button>
 
@@ -86,6 +89,9 @@
   <label for="s-music">Music <output></output></label><input id="s-music" type="range" min="0" max="1" step="0.05">
   <label class="check" for="s-full"><input id="s-full" type="checkbox"> Open in full screen</label>
   <label class="check" for="s-lock"><input id="s-lock" type="checkbox"> First-person mouse look (click the view to capture, Esc to release)</label>
+  <label class="check" for="s-invert"><input id="s-invert" type="checkbox"> Invert look direction</label>
+  <label class="check" for="s-grace"><input id="s-grace" type="checkbox"> Play a scene of grace between chapters</label>
+  <div id="scenes" role="group" aria-label="Scenes of grace"><p>Scenes of grace</p></div>
   <p class="fine">An artistic reconstruction. Distances are compressed, ornament is simplified, and the sanctum image is a devotional interpretation. It is not a survey or a replica, and it is not affiliated with Tirumala Tirupati Devasthanams.</p>
 </div>
 <div id="toast" role="status"></div>

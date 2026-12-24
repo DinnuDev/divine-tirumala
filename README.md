@@ -21,15 +21,16 @@ Needs WebGL 2.
 | | |
 |---|---|
 | Walk | W A S D or arrow keys. Shift to hurry. On touch, the pad |
-| Look | Drag. Settings has a mouse-capture option |
+| Look | Drag right to look right, up to look up. Settings can invert this, and has a mouse-capture option |
 | Zoom | Wheel |
 | Story of the nearest place | E, or click a marker |
 | Film / walk | C |
-| Pause the film | Space |
+| Pause the film or a scene | Space |
 | Sound | M |
 | Full screen | F. It opens in full screen by default; Settings can turn that off |
 
 The film runs through all six chapters without a break, and you can leave or rejoin it at any point.
+A short scene of grace follows each of the first five chapters, in the film and on first reaching the next chapter on foot. Each can be skipped, replayed from Settings, or turned off there.
 Chapters unlock as you reach them. "Onward" always moves to the next one.
 
 ## Deploy on Render
@@ -47,7 +48,10 @@ Everything is generated in code when the page loads. There are no downloaded mod
 - `core/sdf.js` sculpts figures as distance fields and turns them into meshes. Results are cached in IndexedDB.
 - `shaders/atmosphere.glsl` is used by both the sky and all fog, so far hills fade into the right colour.
 - `scene/PostProcessing.js` has its own ambient occlusion and light-shaft pass, because Three r188 no longer ships SSAO or GTAO passes for `WebGLRenderer`.
-- `data/journey.js` holds the camera choreography. `data/puranicStories.js` holds every word of narrative.
+- `data/journey.js` holds the camera choreography. `data/puranicStories.js` and `data/graceScenes.js` hold every word of narrative.
+- `core/relief.js` is the carved frieze as a height function. Wall panels are modelled from it, and it matches the baked texture. High and Ultra add parallax depth; Light bakes the shading into the colour.
+- `scene/GraceScenes.js` builds and moves the five scenes. Everything in them is a function of the scene's clock.
+- Trees and ornament grow in and shrink away one by one in the vertex shader (`core/shared.js`), so nothing appears all at once.
 
 ### Replacing procedural assets with models
 
@@ -76,6 +80,6 @@ This is an artistic reconstruction, written without access to photographs or dra
 - **The sanctum image is a devotional interpretation.** The sanctum is never photographed. Nothing on the figure is animated.
 - **Narratives** are marked as scriptural narrative or devotional tradition, apart from history. No Sanskrit is quoted.
 
-Have the texts in `data/puranicStories.js` and the iconography reviewed by someone with authority in the tradition before any public or temple use.
+Have the texts in `data/puranicStories.js` and `data/graceScenes.js` and the iconography reviewed by someone with authority in the tradition before any public or temple use.
 
 Not affiliated with Tirumala Tirupati Devasthanams. Fonts: Tiro Telugu and Hind (SIL Open Font License).
