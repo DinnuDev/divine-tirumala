@@ -33,6 +33,8 @@ Ground shadeTerrain(float dist) {
   vec3 soil = vec3(0.0), sn = vec3(0.0, 0.0, 1.0);
   if (forest < 0.995 && cliff < 0.995) {
     soil = mix(textureGrad(tSoil, a, ax, ay).rgb, textureGrad(tSoil, b, bx, by).rgb, 0.45);
+    // finer pebbles and litter underfoot
+    float nearBy = 1.0 - smoothstep(6.0, 30.0, dist); if (nearBy > 0.0) soil *= mix(1.0, 0.42 + dot(textureGrad(tSoil, a * 5.3, ax * 5.3, ay * 5.3).rgb, vec3(1.15)), nearBy);
     if (far < 0.99) sn = unpackN(textureGrad(tSoilN, a, ax, ay));
   }
 

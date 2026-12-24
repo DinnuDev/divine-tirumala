@@ -28,17 +28,18 @@ struct S { float h; vec3 c; float r; float m; float ao; };
 
 S granite(vec2 uv) {
   S s;
-  float g1 = fb(uv, 64.0, 3), g2 = gn(uv * 256.0, 256.0), big = fb(uv, 4.0, 5);
+  float g1 = fb(uv, 64.0, 3), g2 = gn(uv * 256.0, 256.0), g3 = gn(uv * 512.0 + 5.0, 512.0), big = fb(uv, 4.0, 5);
   vec3 c = mix(vec3(0.27, 0.25, 0.23), vec3(0.42, 0.39, 0.35), smoothstep(-0.3, 0.35, g1 + big * 0.5));
   c = mix(c, vec3(0.10, 0.095, 0.09), smoothstep(0.22, 0.42, g2) * 0.7);
   c = mix(c, vec3(0.62, 0.56, 0.50), smoothstep(0.25, 0.45, gn(uv * 200.0 + 3.0, 200.0)) * 0.6);
+  c *= 1.0 + g3 * 0.45;
   vec3 v = vor(uv + 0.03 * vec2(fb(uv, 8.0, 3), fb(uv + 0.3, 8.0, 3)), 3.0);
   float crack = smoothstep(0.012, 0.0, v.y) * smoothstep(-0.05, 0.2, fb(uv + 0.5, 5.0, 3));
   c *= 1.0 - 0.6 * crack;
   float moss = smoothstep(0.12, 0.34, fb(uv + 0.2, 6.0, 5));
   c = mix(c, vec3(0.13, 0.16, 0.06), moss * 0.32);
   c *= 0.82 + 0.5 * smoothstep(-0.4, 0.4, big);
-  s.h = 0.5 + big * 0.35 + g1 * 0.22 + g2 * 0.05 - crack * 0.45; s.c = c; s.r = 0.80 + 0.14 * moss - 0.1 * g2; s.m = 0.0; s.ao = 1.0 - 0.6 * crack;
+  s.h = 0.5 + big * 0.35 + g1 * 0.22 + g2 * 0.06 + g3 * 0.05 - crack * 0.45; s.c = c; s.r = 0.80 + 0.14 * moss - 0.1 * g2; s.m = 0.0; s.ao = 1.0 - 0.6 * crack;
   return s;
 }
 S blocks(vec2 uv, float nx, float ny, float gap, bool brick) {
@@ -63,7 +64,10 @@ S plaster(vec2 uv) {
   float streak = smoothstep(-0.05, 0.45, gn(vec2(uv.x * 32.0, uv.y * 3.0), 32.0) + big * 0.6);
   s.c = mix(vec3(0.80, 0.735, 0.615), vec3(0.70, 0.62, 0.49), smoothstep(-0.2, 0.4, big));
   s.c = mix(s.c, vec3(0.40, 0.355, 0.29), streak * 0.36);
-  s.h = 0.5 + big * 0.12 + f * 0.16; s.r = 0.86; s.m = 0.0; s.ao = 1.0 - streak * 0.1; return s;
+  // hairline cracks and flaked lime showing the darker coat beneath
+  vec3 v = vor(uv + 0.02 * vec2(fb(uv, 9.0, 3), fb(uv + 0.4, 9.0, 3)), 6.0); float cr = smoothstep(0.014, 0.0, v.y) * smoothstep(-0.02, 0.2, fb(uv + 0.7, 5.0, 3));
+  float fl = smoothstep(0.17, 0.21, fb(uv + 0.23, 11.0, 5)); s.c = mix(s.c, vec3(0.46, 0.40, 0.32), fl * 0.55); s.c *= (1.0 - 0.45 * cr) * (1.0 + gn(uv * 256.0, 256.0) * 0.12);
+  s.h = 0.5 + big * 0.12 + f * 0.16 - fl * 0.10 - cr * 0.3 + gn(uv * 200.0, 200.0) * 0.03; s.r = 0.86; s.m = 0.0; s.ao = 1.0 - streak * 0.1; return s;
 }
 float lotus(vec2 p, float n) { float a = atan(p.y, p.x), r = length(p); return smoothstep(0.04, -0.04, r - (0.62 + 0.38 * abs(cos(a * n * 0.5)))); }
 S goldBeaten(vec2 uv) {
@@ -86,9 +90,12 @@ float carving(vec2 uv) {
   float k = h1(mod(id, vec2(4.0, 2.0)) + 11.0), sg = k > 0.5 ? 1.0 : -1.0, h = 0.0;
   float inY = step(0.17, q.y) * step(q.y, 0.86);
   float pil = smoothstep(0.80, 0.84, abs(q.x)); float cap = smoothstep(0.72, 0.75, q.y) * smoothstep(0.86, 0.85, q.y) * smoothstep(0.70, 0.74, abs(q.x));
-  h = max(h, inY * max(pil * (0.55 + 0.12 * sin(q.y * 60.0)), cap * 0.75));
+  h = max(h, inY * max(pil * (0.52 + 0.10 * sin(q.y * 60.0) + 0.09 * cos((abs(q.x) - 0.92) * 118.0)), cap * (0.68 + 0.12 * sin(q.y * 170.0))));
   float ar = length(vec2(q.x, (q.y - 0.56) * 2.4)); float arch = smoothstep(0.07, 0.03, abs(ar - 0.66)) * step(0.52, q.y);
   h = max(h, arch * (0.6 + 0.2 * sin(atan(q.y - 0.56, q.x) * 36.0)));
+  // niche ground: a shallow lattice, and a halo behind the head
+  vec2 la = vec2(q.x * 7.0 + q.y * 14.0, q.x * 7.0 - q.y * 14.0); h = max(h, inY * step(abs(q.x), 0.78) * 0.09 * smoothstep(0.36, 0.44, max(abs(fract(la.x) - 0.5), abs(fract(la.y) - 0.5))));
+  float hr = length(vec2(q.x, (q.y - 0.645) * 2.2)); h = max(h, inY * 0.34 * smoothstep(0.03, 0.012, abs(hr - 0.235)) * (0.75 + 0.25 * cos(atan(q.y - 0.645, q.x) * 24.0)));
   vec2 f = vec2(q.x * sg, q.y); f.x += 0.07 * sin(f.y * 9.0 + k * 6.0);
   float b = 0.0;
   b = max(b, ell(f, vec2(0.0, 0.635), vec2(0.105, 0.045)));           // head
@@ -101,7 +108,13 @@ float carving(vec2 uv) {
   b = max(b, 0.9 * seg(f, vec2(0.16 + 0.12 * k, 0.29), vec2(0.12, 0.20), 0.07));
   b = max(b, 0.8 * seg(f, vec2(-0.19, 0.55), vec2(-0.36, 0.49), 0.06)); b = max(b, 0.8 * seg(f, vec2(-0.36, 0.49), vec2(-0.32, 0.61 + 0.03 * k), 0.05));
   b = max(b, 0.8 * seg(f, vec2(0.19, 0.55), vec2(0.37, 0.47), 0.06)); b = max(b, 0.8 * seg(f, vec2(0.37, 0.47), vec2(0.22, 0.42), 0.05));
-  h = max(h, b * 0.95 * inY);
+  // dress: crown tiers, necklace, girdle, folds of cloth
+  float on = smoothstep(0.05, 0.3, b);
+  b += on * 0.10 * smoothstep(0.665, 0.68, f.y) * step(f.y, 0.77) * sin(f.y * 210.0);
+  b += on * 0.16 * smoothstep(0.018, 0.006, abs(length(vec2(f.x, (f.y - 0.60) * 1.7)) - 0.115)) * step(f.y, 0.60);
+  b += on * 0.14 * smoothstep(0.012, 0.005, abs(f.y - 0.415 - f.x * f.x * 0.8));
+  b += on * 0.09 * step(f.y, 0.40) * step(0.2, f.y) * sin(f.x * 62.0 + f.y * 34.0 * sign(f.x));
+  h = max(h, b * 0.92 * inY);
   float bx = fract(q.x * 6.0) * 2.0 - 1.0;
   h = max(h, 0.7 * sqrt(max(1.0 - bx * bx - pow((q.y - 0.145) / 0.022, 2.0), 0.0)));
   float px = fract(q.x * 3.0) * 2.0 - 1.0; float pet = 1.0 - pow(abs(px), 2.4) - pow(clamp((0.125 - q.y) / 0.125, 0.0, 1.0), 3.0); 
