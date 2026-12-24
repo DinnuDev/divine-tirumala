@@ -8,39 +8,38 @@ const IDS = { granite: 0, ashlar: 1, plaster: 2, gold: 3, rock: 4, soil: 5, pavi
 const RELIEF = { granite: 1.1, ashlar: 2, plaster: 0.8, gold: 1.4, rock: 3, soil: 2.2, paving: 1.6, bark: 2.6, silk: 0.8, carved: 5, goldCarved: 4.2 };
 const BIG = new Set(['carved', 'goldCarved', 'rock']);
 
+const NORMAL = `precision highp float; in vec2 vUv; out vec4 outColor; uniform sampler2D tH; uniform float uTexel, uRelief;
+  void main() { float a = texture(tH, vUv).r, b = texture(tH, vUv + vec2(uTexel, 0.0)).r, c = texture(tH, vUv + vec2(0.0, uTexel)).r; outColor = vec4(normalize(vec3((a - b) * uRelief, (a - c) * uRelief, uTexel * 100.0)) * 0.5 + 0.5, 1.0); }`;
+const raw = (fragmentShader, uniforms) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'in vec3 position; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, uniforms, depthTest: false, depthWrite: false });
+
 export class TextureManager {
   constructor(renderer, q) {
     this.r = renderer; this.q = q; this.sets = {}; this.targets = [];
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    this.mat = new THREE.RawShaderMaterial({
-      glslVersion: THREE.GLSL3,
-      vertexShader: 'in vec3 position; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: src,
-      uniforms: { uMat: { value: 0 }, uMode: { value: 0 }, uTexel: { value: 0 }, uRelief: { value: 1 } },
-      depthTest: false, depthWrite: false,
-    });
-    this.quad = new FullScreenQuad(this.mat);
+    this.quad = new FullScreenQuad(); this.mats = {};
+    this.normals = raw(NORMAL, { tH: { value: null }, uTexel: { value: 0 }, uRelief: { value: 1 } });
   }
   names() { return Object.keys(IDS); }
+  material(name) { return (this.mats[name] ??= raw(`#define MAT ${IDS[name]}\n` + src, { uMode: { value: 0 } })); }
+  // compile all bakers side by side, so that loading does not wait for them one after another
+  async prepare() {
+    const s = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2); for (const n of this.names()) s.add(new THREE.Mesh(g, this.material(n))); s.add(new THREE.Mesh(g, this.normals));
+    s.traverse((o) => (o.frustumCulled = false)); try { await Promise.race([this.r.compileAsync(s, new THREE.Camera()), new Promise((ok) => setTimeout(ok, 30000))]); } catch { /* they compile on first use instead */ } g.dispose();
+  }
+  target(size, o = {}) {
+    return new THREE.WebGLRenderTarget(size, size, { colorSpace: THREE.NoColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: this.aniso, depthBuffer: false, ...o });
+  }
   bake(name) {
     if (this.sets[name]) return this.sets[name];
-    const size = BIG.has(name) ? this.q.texBig : this.q.tex;
-    const u = this.mat.uniforms, out = [];
-    const prev = this.r.getRenderTarget(), tm = this.r.toneMapping;
-    this.r.toneMapping = THREE.NoToneMapping;
-    for (let mode = 0; mode < (this.q.lite ? 1 : 3); mode++) {
-      const rt = new THREE.WebGLRenderTarget(size, size, {
-        colorSpace: mode === 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace,
-        generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
-        wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: this.aniso, depthBuffer: false,
-      });
-      u.uMat.value = IDS[name]; u.uMode.value = mode; u.uTexel.value = 1 / 1024; u.uRelief.value = RELIEF[name] * 0.12;
-      this.r.setRenderTarget(rt);
-      this.quad.render(this.r);
-      this.targets.push(rt); out.push(rt.texture);
+    const size = BIG.has(name) ? this.q.texBig : this.q.tex, m = this.material(name), prev = this.r.getRenderTarget(), tm = this.r.toneMapping; this.r.toneMapping = THREE.NoToneMapping;
+    const draw = (rt, mat) => { this.quad.material = mat; this.r.setRenderTarget(rt); this.quad.render(this.r); return rt; }, keep = (rt) => { this.targets.push(rt); return rt.texture; }, set = { map: null, normalMap: null, orm: null };
+    m.uniforms.uMode.value = 0; set.map = keep(draw(this.target(size, { colorSpace: THREE.SRGBColorSpace }), m));
+    if (!this.q.lite) {
+      m.uniforms.uMode.value = 2; set.orm = keep(draw(this.target(size), m));
+      const h = this.target(size, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, anisotropy: 1 }); m.uniforms.uMode.value = 1; draw(h, m);
+      const u = this.normals.uniforms; u.tH.value = h.texture; u.uTexel.value = 1 / size; u.uRelief.value = RELIEF[name] * 0.12; set.normalMap = keep(draw(this.target(size), this.normals)); h.dispose();
     }
-    this.r.setRenderTarget(prev); this.r.toneMapping = tm;
-    return (this.sets[name] = { map: out[0], normalMap: out[1] ?? null, orm: out[2] ?? null });
+    this.r.setRenderTarget(prev); this.r.toneMapping = tm; return (this.sets[name] = set);
   }
   canvas(w, h, draw, { srgb = true, mip = true } = {}) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
