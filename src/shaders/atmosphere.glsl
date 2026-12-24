@@ -4,6 +4,13 @@ uniform float uTime, uHaze, uMist, uGold, uIn;
 uniform vec3 uSunDir;
 uniform sampler2D uNoise;
 
+#ifdef LITE
+vec3 skyBase(vec3 d) {
+  float mu = max(dot(d, uSunDir), 0.0), h = max(d.y, 0.0), low = exp(-h * 3.0), m2 = mu * mu;
+  vec3 c = mix(mix(vec3(0.12, 0.25, 0.50), vec3(0.18, 0.26, 0.43), uGold), mix(vec3(0.60, 0.68, 0.76), vec3(0.84, 0.60, 0.43), uGold), low * low);
+  return c + vec3(1.0, 0.52, 0.22) * (m2 * m2 * mu * 0.42 * low * (0.35 + uGold));
+}
+#else
 vec3 skyBase(vec3 d) {
   float mu = max(dot(d, uSunDir), 0.0);
   float h = max(d.y, 0.0);
@@ -17,6 +24,8 @@ vec3 skyBase(vec3 d) {
   c += vec3(1.0, 0.66, 0.34) * pow(mu, 40.0) * 0.75;
   return c;
 }
+
+#endif
 
 float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 // Value noise in one texture fetch: green holds the slice above red.
