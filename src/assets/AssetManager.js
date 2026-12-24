@@ -19,7 +19,7 @@ export const store = {
     const d = await db(); if (!d) return undefined;
     return new Promise((ok) => { try { const r = d.transaction(STORE).objectStore(STORE).get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); } catch { ok(undefined); } });
   },
-  async set(k, v) { const d = await db(); try { d?.transaction(STORE, 'readwrite').objectStore(STORE).put(v, k); } catch { /* private browsing: nothing is kept */ } },
+  async set(k, v) { const d = await db(); if (!d) return; await new Promise((ok) => { try { const t = d.transaction(STORE, 'readwrite'); t.oncomplete = t.onerror = t.onabort = ok; t.objectStore(STORE).put(v, k); } catch { ok(); /* private browsing: nothing is kept */ } }); },
 };
 
 const AMB = '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse *= AMB_D; reflectedLight.indirectSpecular *= AMB_S;';

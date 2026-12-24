@@ -28,7 +28,7 @@ export class TextureManager {
     const u = this.mat.uniforms, out = [];
     const prev = this.r.getRenderTarget(), tm = this.r.toneMapping;
     this.r.toneMapping = THREE.NoToneMapping;
-    for (let mode = 0; mode < 3; mode++) {
+    for (let mode = 0; mode < (this.q.lite ? 1 : 3); mode++) {
       const rt = new THREE.WebGLRenderTarget(size, size, {
         colorSpace: mode === 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace,
         generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
@@ -40,7 +40,7 @@ export class TextureManager {
       this.targets.push(rt); out.push(rt.texture);
     }
     this.r.setRenderTarget(prev); this.r.toneMapping = tm;
-    return (this.sets[name] = { map: out[0], normalMap: out[1], orm: out[2] });
+    return (this.sets[name] = { map: out[0], normalMap: out[1] ?? null, orm: out[2] ?? null });
   }
   canvas(w, h, draw, { srgb = true, mip = true } = {}) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
