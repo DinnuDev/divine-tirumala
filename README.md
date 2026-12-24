@@ -27,6 +27,7 @@ Needs WebGL 2.
 | Film / walk | C |
 | Pause the film | Space |
 | Sound | M |
+| Full screen | F. It opens in full screen by default; Settings can turn that off |
 
 The film runs through all six chapters without a break, and you can leave or rejoin it at any point.
 Chapters unlock as you reach them. "Onward" always moves to the next one.

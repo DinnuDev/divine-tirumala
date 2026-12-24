@@ -5,6 +5,9 @@
 <title>Tirumala: The Divine Journey</title>
 <meta name="claude:search" content="An interactive 3D pilgrimage to Tirumala. A visitor travels from the foothills up the Alipiri steps, over the Seven Hills, through forest and sacred waters, to the temple, the golden Ananda Nilayam and the sanctum. It plays as a film or can be walked freely, with stories to open along the way and original synthesised sound.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14110d">
 <meta name="description" content="An immersive pilgrimage through the sacred abode of Lord Sri Venkateswara.">
 </head>
@@ -50,6 +53,7 @@
     <button id="b-pause" type="button" aria-label="Pause the film"><svg viewBox="0 0 24 24"><path class="pa" d="M8.5 5.5v13M15.5 5.5v13"/><path class="pb" d="M8 5l11 7-11 7z"/></svg></button>
     <button id="b-mode" type="button"><svg viewBox="0 0 24 24"><path d="M3.5 7.5h12v9h-12zM15.5 11l5-3v8l-5-3"/></svg><span></span></button>
     <button id="b-sound" type="button"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="w" d="M15.5 9a4.200 4.200 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="m" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button id="b-full" type="button"><svg viewBox="0 0 24 24"><path class="in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
     <button id="b-set" type="button" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></button>
   </nav>
   <button id="near" type="button" hidden><i aria-hidden="true"></i><span></span></button>
@@ -80,6 +84,7 @@
   <label for="s-master">Overall volume <output></output></label><input id="s-master" type="range" min="0" max="1" step="0.05">
   <label for="s-ambient">Nature and bells <output></output></label><input id="s-ambient" type="range" min="0" max="1" step="0.05">
   <label for="s-music">Music <output></output></label><input id="s-music" type="range" min="0" max="1" step="0.05">
+  <label class="check" for="s-full"><input id="s-full" type="checkbox"> Open in full screen</label>
   <label class="check" for="s-lock"><input id="s-lock" type="checkbox"> First-person mouse look (click the view to capture, Esc to release)</label>
   <p class="fine">An artistic reconstruction. Distances are compressed, ornament is simplified, and the sanctum image is a devotional interpretation. It is not a survey or a replica, and it is not affiliated with Tirumala Tirupati Devasthanams.</p>
 </div>
