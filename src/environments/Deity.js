@@ -8,7 +8,8 @@ import { M, lathe, spline, tube, Builder } from '../core/geo.js';
 import { sculpt, smin, ell, cap, rbox } from '../core/sdf.js';
 import { patch } from '../core/shared.js';
 import { rng } from '../core/noise.js';
-import { kuduFine as kudu } from './Architecture.js';
+import { kuduFine } from './Architecture.js';
+const kudu = () => kuduFine(true);
 import { petalGeo } from './AnandaNilayam.js';
 
 const RA = [[-0.265, 1.645, 0], [-0.39, 1.31, 0.03], [-0.375, 1.02, 0.20]]; // lower right arm (viewer's left)

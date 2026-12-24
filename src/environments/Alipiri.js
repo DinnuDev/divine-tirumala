@@ -73,6 +73,22 @@ const garudaPaint = () => patch(new THREE.MeshStandardMaterial({ roughness: 0.44
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (gr - 0.5) * 0.35, 0.2, 0.9);');
 });
 const min2 = Math.min;
+// Garuda in flight with both arms raised to bear a load. The wings are separate so that they can beat;
+// they keep the kneeling figure's own coordinates, so the same feather painting fits them.
+export async function garudaFlying(k) {
+  const wingF = (x, y, z) => { const X = x - 0.15, Yw = y - 0.92, bend = z + 0.15 + X * X * 0.34, u = X * 0.62 + Yw * 0.785, v = X * 0.785 - Yw * 0.62, t = Math.min(1, Math.max(0, u / 1.02)), rows = Math.abs(Math.sin(u * 17)), lead = -0.07 - 0.10 * Math.sin(t * 3.1), trail = 0.12 + 0.36 * Math.sin(Math.min(1, t * 1.25 + 0.1) * 2.5) * (1 - t * 0.45) + 0.035 * rows; return Math.max(u - 1.0 - 0.02 * rows, -u - 0.06, lead - v, v - trail, Math.abs(bend) - 0.03 - 0.012 * rows * Math.max(0, Math.min(1, v * 5))) * 0.6; };
+  const f = (x, y, z) => {
+    const ax = Math.abs(x); let d = ell(x, y, z, 0, 1.36, 0.03, 0.115, 0.14, 0.125); d = smin(d, cap(x, y, z, [0, 1.13, 0], [0, 1.28, 0.01], 0.075), 0.06); d = smin(d, ell(ax, y, z, 0.055, 1.35, 0.115, 0.05, 0.04, 0.045), 0.03); d = smin(d, cap(x, y, z, [0, 1.375, 0.13], [0, 1.315, 0.20], 0.028, 0.012), 0.025);
+    d = smin(d, ell(x, y, z, 0, 0.98, 0, 0.25, 0.22, 0.155), 0.09); d = smin(d, ell(x, y, z, 0, 0.72, 0.01, 0.17, 0.17, 0.14), 0.09); d = smin(d, ell(x, y, z, 0, 0.55, -0.02, 0.2, 0.14, 0.16), 0.08);
+    d = smin(d, min2(cap(ax, y, z, [0.24, 1.1, 0], [0.42, 1.36, 0.09], 0.075, 0.06), cap(ax, y, z, [0.42, 1.36, 0.09], [0.36, 1.78, 0.06], 0.058, 0.042)), 0.045); d = smin(d, ell(ax, y, z, 0.35, 1.87, 0.05, 0.075, 0.035, 0.085), 0.03); // palms turned up
+    d = smin(d, min2(cap(ax, y, z, [0.1, 0.5, -0.03], [0.13, 0.16, -0.24], 0.12, 0.08), cap(ax, y, z, [0.13, 0.16, -0.24], [0.1, -0.12, -0.62], 0.078, 0.05)), 0.05); d = smin(d, cap(ax, y, z, [0.1, -0.12, -0.62], [0.1, -0.2, -0.8], 0.05, 0.03), 0.03);
+    d = smin(d, Math.max(Math.abs(x) - 0.1 - (0.6 - y) * 0.12, Math.abs(z + (0.55 - y) * 0.55 - 0.1 - 0.014 * Math.sin(x * 60)) - 0.024, y - 0.62, 0.0 - y) * 0.7, 0.03);
+    d = smin(d, Math.max(Math.hypot(x, z - 0.01) - 0.13 + (y - 1.45) * 0.24 - 0.007 * Math.sin((y - 1.45) * 70), 1.44 - y, y - 1.72) * 0.9, 0.02); return Math.min(d, Math.max(Math.abs(Math.hypot(ax - 0.135, y - 1.3) - 0.035) - 0.014, Math.abs(z - 0.02) - 0.02));
+  };
+  const body = await sculpt('garudaFly2', f, [-0.6, -0.3, -0.95], [0.6, 1.98, 0.35], 0.02 / k), w = await sculpt('garudaWing', wingF, [0.02, 0.6, -0.75], [1.2, 2.0, 0.0], 0.02 / k);
+  const wing = (s) => { if (s > 0) return w; const g = w.clone(), i = g.index.array; g.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)); for (let n = 0; n < i.length; n += 3) { const t = i[n]; i[n] = i[n + 1]; i[n + 1] = t; } return g; };
+  return { body, wing, mat: garudaPaint() };
+}
 
 // Chakra, Namam and Shankha, the emblems that light up on Gali Gopuram
 export function emblems(g, w, h) {

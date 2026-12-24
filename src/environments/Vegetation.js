@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { rng, noise2, smooth } from '../core/noise.js';
 import { terrainH, clearD, pathX, colliders } from '../core/layout.js';
 import { detail } from '../core/geo.js';
-import { patch, G } from '../core/shared.js';
+import { patch, reachOf, G } from '../core/shared.js';
 
 const V = THREE.Vector3;
 const WIND = `
@@ -124,10 +124,10 @@ export function buildVegetation(assets, q) {
       .replace('#include <map_fragment>', 'float lf = vnoise(vCw * 1.5) * 0.55 + vnoise(vCw * 3.9) * 0.45; diffuseColor.rgb *= 0.30 + 1.35 * smoothstep(0.22, 0.82, lf);')
       .replace('#include <normal_fragment_maps>', '\n#ifndef LITE\n vec3 jt = vec3(vnoise(vCw * 1.9), vnoise(vCw * 1.9 + 9.0), vnoise(vCw * 1.9 + 21.0)) - 0.5; normal = normalize(normal + (viewMatrix * vec4(jt, 0.0)).xyz * 1.5);\n#endif\n');
   });
-  const cd = q.lite ? 0 : q.geo > 1.3 ? 2 : 1, crowns = [makeCrown(1, cd), makeCrown(7.7, cd)], crowns0 = [makeCrown(1, 0), makeCrown(7.7, 0)];
+  const cd = q.geo > 1.3 ? 2 : 1, crowns = [makeCrown(1, cd), makeCrown(7.7, cd)], crowns0 = [makeCrown(1, q.geo > 1.3 ? 1 : 0), makeCrown(7.7, q.geo > 1.3 ? 1 : 0)];
 
-  const CELL = 64, cells = new Map(), R = rng(2024);
-  const cellOf = (x, z) => { const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let c = cells.get(k); if (!c) cells.set(k, (c = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, trees: [], near: false })); return c; };
+  const reach = q.reach, cells = new Map(), R = rng(2024);
+  const cellOf = (x, z, CELL = 64) => { const k = CELL + ':' + Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let c = cells.get(k); if (!c) cells.set(k, (c = { size: CELL, x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, trees: [], near: false })); return c; };
   const slope = (x, z) => Math.hypot(terrainH(x + 1.5, z) - terrainH(x - 1.5, z), terrainH(x, z + 1.5) - terrainH(x, z - 1.5)) / 3;
   const cum = []; { let a = 0; for (const s of species) cum.push((a += s.w)); }
   // corridor: individually modelled trees
@@ -138,7 +138,7 @@ export function buildVegetation(assets, q) {
     if (noise2(x * 0.03, z * 0.03) < -0.28) continue;
     let r = R() * cum.at(-1), sp = cum.findIndex((c) => r <= c); if (species[sp].low && z < 330) sp = (R() * 3) | 0;
     const s = species[sp].s, k = s[0] + R() * (s[1] - s[0]);
-    const c = cellOf(x, z); c.near = true; c.trees.push([x, terrainH(x, z) - 0.15, z, k, R() * 6.283, sp, R()]);
+    const c = cellOf(x, z, q.lite ? 64 : 32); c.near = true; c.trees.push([x, terrainH(x, z) - 0.15, z, k, R() * 6.283, sp, R()]);
     if (d < 12) colliders.push({ x, z, r: 0.42 * k });
   }
   // hills
@@ -146,26 +146,26 @@ export function buildVegetation(assets, q) {
   for (let i = 0; i < nFar; i++) {
     const x = -900 + R() * 1650, z = 900 - R() * 1890; if (Math.abs(x - pathX(z)) < 98 && z > -650) continue; if (clearD(x, z) < 6) continue;
     if (noise2(x * 0.012, z * 0.012) < -0.38 || slope(x, z) > 1.35) continue;
-    cellOf(x, z).trees.push([x, terrainH(x, z) - 0.3, z, 0.8 + R() * 0.8, R() * 6.283, (R() * 3) | 0, R()]);
+    cellOf(x, z, q.lite ? 160 : 64).trees.push([x, terrainH(x, z) - 0.3, z, 0.8 + R() * 0.8, R() * 6.283, (R() * 3) | 0, R()]);
   }
   const m4 = new THREE.Matrix4(), qn = new THREE.Quaternion(), p = new V(), sc = new V(), up = new V(0, 1, 0), col = new THREE.Color();
   const list = [];
   for (const c of cells.values()) {
     if (!c.trees.length) continue;
-    const lo = new THREE.InstancedMesh(crowns[(c.trees.length + 1) % 2], crownMat, c.trees.length);
+    const pick = (c.trees.length + 1) % 2, near = c.near ? reach : 0, lo = new THREE.InstancedMesh(reachOf(crowns[pick], near), crownMat, c.trees.length);
     c.trees.forEach((t, i) => {
       const w = 3.1 * t[3] * (1 + 0.25 * t[6]); m4.compose(p.set(t[0], t[1] + (t[5] === 5 ? 7 : 3.1) * t[3], t[2]), qn.setFromAxisAngle(up, t[4]), sc.set(w, w * 0.95, w)); lo.setMatrixAt(i, m4);
       const h = t[5] === 3 ? 0.045 : 0.19 + t[6] * 0.10; col.setHSL(h, t[5] === 3 ? 0.72 : 0.42 + 0.12 * t[6], t[5] === 3 ? 0.25 : 0.095 + 0.075 * ((t[6] * 7) % 1)); lo.setColorAt(i, col);
     });
     lo.computeBoundingSphere(); lo.castShadow = false; lo.receiveShadow = true; group.add(lo);
-    const far = new THREE.InstancedMesh(crowns0[(c.trees.length + 1) % 2], crownMat, c.trees.length); far.instanceMatrix = lo.instanceMatrix; far.instanceColor = lo.instanceColor; far.boundingSphere = lo.boundingSphere; far.receiveShadow = true; group.add(far);
-    const cell = { x: c.x, z: c.z, y: terrainH(c.x, c.z), lo, far, hi: null };
+    const far = new THREE.InstancedMesh(reachOf(crowns0[pick], near), crownMat, c.trees.length); far.instanceMatrix = lo.instanceMatrix; far.instanceColor = lo.instanceColor; far.boundingSphere = lo.boundingSphere; far.receiveShadow = true; group.add(far);
+    const cell = { m: c.size * 0.72 + 3, x: c.x, z: c.z, y: terrainH(c.x, c.z), lo, far, hi: null };
     if (c.near) {
       cell.hi = new THREE.Group(); cell.hi.visible = false;
       species.forEach((sp, si) => {
         const ts = c.trees.filter((t) => t[5] === si); if (!ts.length) return;
         for (const [geo, mat] of [[sp.wood, woodMat], [sp.leaf, sp.m]]) {
-          const im = new THREE.InstancedMesh(geo, mat, ts.length);
+          const im = new THREE.InstancedMesh(reachOf(geo, 0, reach), mat, ts.length);
           ts.forEach((t, i) => { m4.compose(p.set(t[0], t[1], t[2]), qn.setFromAxisAngle(up, t[4]), sc.setScalar(t[3])); im.setMatrixAt(i, m4); if (mat !== woodMat) { const b = 0.85 + t[6] * 0.55; col.setRGB(b, b * (0.95 + 0.1 * t[6]), b * 0.9); im.setColorAt(i, col); } });
           im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); cell.hi.add(im);
         }
@@ -185,7 +185,7 @@ export function buildVegetation(assets, q) {
       const k = Math.floor(z / 48); if (!by.has(k)) by.set(k, []); by.get(k).push([x, terrainH(x, z) - 0.04, z, s0 + R() * (s1 - s0), R() * 6.283, R()]);
     }
     for (const [k, a] of by) {
-      const im = new THREE.InstancedMesh(geo, mat, a.length);
+      const im = new THREE.InstancedMesh(reachOf(geo, 0, (dist * reach) / 105), mat, a.length);
       a.forEach((t, i) => { m4.compose(p.set(t[0], t[1], t[2]), qn.setFromAxisAngle(up, t[4]), sc.set(t[3], t[3] * (0.7 + t[5] * 0.6), t[3])); im.setMatrixAt(i, m4); const b = 0.7 + t[5] * 0.7; im.setColorAt(i, col.setRGB(b, b, b * 0.85)); });
       im.receiveShadow = true; im.computeBoundingSphere(); im.visible = false; group.add(im); under.push({ z: (k + 0.5) * 48, im, dist });
     }
@@ -193,11 +193,11 @@ export function buildVegetation(assets, q) {
   scatter(tuft, gm, Math.round(42000 * q.grass), -1.6, 26, 0.5, 1.25, 75);
   scatter(shrub, sm, Math.round(7000 * q.trees), 0.2, 40, 0.8, 2.1, 125);
 
-  const reach = q.reach, seen = new V(1e9, 0, 0);
+  const seen = new V(1e9, 0, 0);
   group.userData.update = (cam) => {
     if (seen.distanceToSquared(cam) < 1) return; seen.copy(cam);
-    for (const c of list) { const d = Math.hypot(c.x - cam.x, c.z - cam.z), near = !!c.hi && d < reach && cam.y - 60 < c.y, away = Math.hypot(d, cam.y - c.y) > reach * 2.1; if (c.hi) c.hi.visible = near; c.lo.visible = !near && !away; c.far.visible = !near && away; }
-    for (const u of under) u.im.visible = Math.abs(u.z - cam.z) < (u.dist * reach) / 105 && Math.abs(cam.x) < 120;
+    for (const c of list) { const d = Math.hypot(c.x - cam.x, c.z - cam.z, cam.y - c.y - 4), away = d > reach * (q.lite ? 3.2 : 2.6) + c.m, gone = c.hi && d < reach * 0.64 - c.m; if (c.hi) c.hi.visible = d < reach + c.m; c.lo.visible = !gone && !away; c.far.visible = !gone && away; }
+    for (const u of under) u.im.visible = Math.abs(u.z - cam.z) < (u.dist * reach) / 105 + 25 && Math.abs(cam.x) < 120;
   };
   return group;
 }

@@ -33,8 +33,8 @@ export async function buildForest(ctx) {
   // ---- Akasa Ganga
   const ax = -72, az = -185, ay = YP - 5; B.add('rock', cliff(ax - 1, az, ay, 17, 11.5, Math.PI * 0.42, Math.PI * 1.58)); colliders.push({ x: ax - 7, z: az, r: 6.4 });
   for (let a = 0.62; a < 1.4; a += 0.06) colliders.push({ x: ax - 1 + Math.cos(a * Math.PI) * 11.4, z: az + Math.sin(a * Math.PI) * 11.4, r: 1.4 });
-  group.add(fallingWater([[ax - 14.5, ay + 16.2, az, 2.6], [ax - 12.2, ay + 15.6, az, 2.8], [ax - 11.1, ay + 11.5, az + 0.1, 3.0], [ax - 10.5, ay + 7.6, az + 0.2, 3.6], [ax - 9.6, ay + 7.0, az + 0.2, 4.0], [ax - 9.2, ay + 3, az + 0.2, 4.3], [ax - 9, ay, az + 0.2, 4.6]], { speed: 1.05, thin: 0.36 }));
-  group.add(fallingWater([[ax - 12.4, ay + 14.8, az + 4.2, 0.7], [ax - 11.3, ay + 14, az + 4.1, 0.8], [ax - 10.4, ay + 7, az + 4, 0.9], [ax - 9.9, ay, az + 4, 1.1]], { speed: 0.95, thin: 0.5 }));
+  ctx.akasa = [fallingWater([[ax - 14.5, ay + 16.2, az, 2.6], [ax - 12.2, ay + 15.6, az, 2.8], [ax - 11.1, ay + 11.5, az + 0.1, 3.0], [ax - 10.5, ay + 7.6, az + 0.2, 3.6], [ax - 9.6, ay + 7.0, az + 0.2, 4.0], [ax - 9.2, ay + 3, az + 0.2, 4.3], [ax - 9, ay, az + 0.2, 4.6]], { speed: 1.05, thin: 0.36 }),
+    fallingWater([[ax - 12.4, ay + 14.8, az + 4.2, 0.7], [ax - 11.3, ay + 14, az + 4.1, 0.8], [ax - 10.4, ay + 7, az + 4, 0.9], [ax - 9.9, ay, az + 4, 1.1]], { speed: 0.95, thin: 0.5 })]; group.add(...ctx.akasa);
   smoke.push({ x: ax - 8.4, y: ay + 0.1, z: az, h: 3.2, w: 4.6, n: 13, spray: true, sx: 2, sz: 4 });
   const pool = stillWater(new THREE.CircleGeometry(7.4, 48), 0, q, { deep: 0x173c36, ripple: 2.6, mirrored: false, range: 60 }); pool.position.set(ax - 6.2, ay + 0.12, az); group.add(pool); waters.push(pool);
   const bg = [boulder(2.2), boulder(7.7), boulder(4.1)];

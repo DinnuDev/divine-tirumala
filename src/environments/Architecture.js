@@ -7,6 +7,8 @@ import { sculpt, figure, smin } from '../core/sdf.js';
 import { box, colliders } from '../core/layout.js';
 
 const memo = {}, once = (k, f) => (memo[k] ??= f());
+// a plain model for the distance, carrying a finer one that is shown within `at` metres
+const pair = (k, at, build) => once(k, () => { const k0 = detail.k, plain = build(false); detail.k = detail.lite ? 1 : Math.max(1.5, k0 * 1.5); plain.userData.fine = build(true); plain.userData.fineAt = at; detail.k = k0; return plain; });
 const merge = (list) => {
   const g = mergeGeometries(list.map((g) => { const h = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(k)) h.deleteAttribute(k); if (!g.userData.keepUV) boxUV(h, 0.5); return h; }));
   g.userData = { keepUV: true }; return g;
@@ -16,10 +18,11 @@ const at = (g, ...a) => g.applyMatrix4(M(...a));
 // Horseshoe gable (kudu): ogee outline with scrolled feet and a crest, a small figure in the opening. Faces +z, about 1 x 1.
 const ogee = () => { const s = new THREE.Shape(); s.moveTo(-0.34, 0); s.quadraticCurveTo(-0.62, -0.02, -0.56, 0.16); s.quadraticCurveTo(-0.46, 0.16, -0.44, 0.22); s.bezierCurveTo(-0.56, 0.5, -0.36, 0.78, -0.14, 0.86); s.quadraticCurveTo(-0.03, 0.92, 0, 1.12); s.quadraticCurveTo(0.03, 0.92, 0.14, 0.86); s.bezierCurveTo(0.36, 0.78, 0.56, 0.5, 0.44, 0.22); s.quadraticCurveTo(0.46, 0.16, 0.56, 0.16); s.quadraticCurveTo(0.62, -0.02, 0.34, 0); s.closePath(); const h = new THREE.Path(); h.moveTo(-0.2, 0.1); h.lineTo(0.2, 0.1); h.bezierCurveTo(0.4, 0.36, 0.26, 0.66, 0, 0.72); h.bezierCurveTo(-0.26, 0.66, -0.4, 0.36, -0.2, 0.1); s.holes.push(h); return s; };
 const inner = (n) => [at(new THREE.SphereGeometry(0.13, n, n - 2), 0, 0.26, 0.05, 0, [1.25, 1, 0.6]), at(new THREE.SphereGeometry(0.085, n, n - 2), 0, 0.46, 0.06), at(new THREE.ConeGeometry(0.06, 0.16, n), 0, 0.59, 0.06), at(new THREE.PlaneGeometry(0.62, 0.66), 0, 0.4, 0.0)];
-export const kudu = () => once('kudu', () => merge([new THREE.ExtrudeGeometry(ogee(), { depth: 0.12, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.035, bevelSegments: detail.k > 1.3 ? 2 : 1, curveSegments: Math.round(3 * detail.k) }), ...inner(Math.round(6 * detail.k))]));
+export const kudu = () => once('kudu', () => { const g = merge([new THREE.ExtrudeGeometry(ogee(), { depth: 0.14, bevelEnabled: false, curveSegments: 3 }), at(new THREE.SphereGeometry(0.15, 5, 3), 0, 0.3, 0.05, 0, [1.2, 1.5, 0.6]), at(new THREE.PlaneGeometry(0.62, 0.66), 0, 0.4, 0.0)]); g.userData.fine = kuduFine(); g.userData.fineAt = 26; return g; });
 // the same ornament with beaded and petalled borders, for places seen close up
-export const kuduFine = () => once('kuduFine', () => {
-  const p = [new THREE.ExtrudeGeometry(ogee(), { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.04, bevelSegments: 3, curveSegments: Math.round(12 * detail.k) }), ...inner(Math.round(12 * detail.k))], out = ogee().getSpacedPoints(64), hole = ogee().holes[0].getSpacedPoints(34);
+export const kuduFine = (rich = false) => once(rich ? 'kuduRich' : 'kuduFine', () => { // rich: the full model in every quality, for the few that are seen from very near
+  const lite = detail.lite && !rich, p = [new THREE.ExtrudeGeometry(ogee(), { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.04, bevelSegments: lite ? 1 : 3, curveSegments: lite ? 4 : Math.round(12 * detail.k) }), ...inner(lite ? 6 : Math.round(12 * detail.k))], out = ogee().getSpacedPoints(64), hole = ogee().holes[0].getSpacedPoints(34);
+  if (lite) { out.forEach((q, i) => { if (q.y < 0.17 || i % 4) return; p.push(at(new THREE.OctahedronGeometry(0.06).scale(1.4, 0.6, 0.7), q.x * 1.06, 0.42 + (q.y - 0.42) * 1.06, 0.05, 0, 1, 0, Math.atan2(q.y - 0.42, q.x))); }); for (const s of [-1, 1]) p.push(at(new THREE.OctahedronGeometry(0.07), s * 0.5, 0.075, 0.13)); return merge(p); }
   out.forEach((q, i) => { if (q.y < 0.17 || i % 2) return; const a = Math.atan2(q.y - 0.42, q.x), g = new THREE.SphereGeometry(0.05, 7, 5); g.scale(1.5, 0.62, 0.7); p.push(at(g, q.x * 1.06, 0.42 + (q.y - 0.42) * 1.06, 0.05, 0, 1, 0, a)); });
   hole.forEach((q) => p.push(at(new THREE.SphereGeometry(0.017, 6, 4), q.x * 1.13, 0.4 + (q.y - 0.4) * 1.1, 0.165)));
   for (const s of [-1, 1]) { p.push(at(new THREE.TorusGeometry(0.06, 0.022, 6, 16), s * 0.5, 0.075, 0.15), at(new THREE.SphereGeometry(0.03, 8, 6), s * 0.5, 0.075, 0.16)); p.push(at(new THREE.CylinderGeometry(0.02, 0.026, 0.42, 7), s * 0.21, 0.31, 0.12)); }
@@ -27,18 +30,19 @@ export const kuduFine = () => once('kuduFine', () => {
 });
 const barrelShape = (r) => { const s = new THREE.Shape(); s.absarc(0, r * 0.62, r, -0.62, Math.PI + 0.62, false); s.lineTo(-r * 0.72, 0); s.lineTo(r * 0.72, 0); return s; };
 export function barrel(len, r, seg = 10) { const g = new THREE.ExtrudeGeometry(barrelShape(r), { depth: len, bevelEnabled: false, curveSegments: Math.round(seg * detail.k) }); g.rotateY(Math.PI / 2); g.translate(-len / 2, 0, 0); return g; }
-export const finial = () => once('finial', () => lathe([[0.02, 0], [0.12, 0.02], [0.05, 0.08], [0.17, 0.2], [0.13, 0.3], [0.04, 0.34], [0.1, 0.4], [0.03, 0.46], [0.012, 0.62], [0, 0.63]], 6));
-export const kuta = () => once('kuta', () => merge([
+export const finial = () => pair('finial', 24, () => lathe([[0.02, 0], [0.12, 0.02], [0.05, 0.08], [0.17, 0.2], [0.13, 0.3], [0.04, 0.34], [0.1, 0.4], [0.03, 0.46], [0.012, 0.62], [0, 0.63]], 6));
+export const kuta = () => pair('kuta', 34, (fine) => merge([
   sweep(rect(0.86, 0.86), [[0.06, 0], [0.06, 0.08], [0, 0.1], [0, 0.55], [0.16, 0.56], [0.13, 0.68], [-0.08, 0.76], [-0.08, 0.86]]),
   ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => at(new THREE.BoxGeometry(0.12, 0.46, 0.12), a * 0.4, 0.32, b * 0.4)),
   at(lathe(spline([[0.3, 0], [0.47, 0.1], [0.45, 0.28], [0.28, 0.48], [0.07, 0.58]], 7), 8), 0, 0.84, 0),
-  at(finial().clone(), 0, 1.4, 0, 0, 0.7),
+  at((fine ? finial().userData.fine : finial()).clone(), 0, 1.4, 0, 0, 0.7),
+  ...(fine ? [0, 1, 2, 3].map((i) => at(kuduFine().clone(), Math.sin(i * 1.5708) * 0.42, 0.88, Math.cos(i * 1.5708) * 0.42, i * 1.5708, 0.42)) : []),
 ]));
-export const shala = () => once('shala', () => merge([
+export const shala = () => pair('shala', 34, (fine) => merge([
   sweep(rect(1.9, 0.86), [[0.06, 0], [0.06, 0.08], [0, 0.1], [0, 0.55], [0.16, 0.56], [0.13, 0.68], [-0.06, 0.76], [-0.06, 0.84]]),
   ...[-0.9, -0.45, 0.45, 0.9].map((x) => at(new THREE.BoxGeometry(0.12, 0.46, 0.12), x, 0.32, 0.42)),
-  at(barrel(1.95, 0.4, 7), 0, 0.82, 0), at(kudu().clone(), 0, 0.82, 0.36, 0, 0.55),
-  at(kudu().clone(), 0.98, 0.8, 0, Math.PI / 2, 0.8), at(kudu().clone(), -0.98, 0.8, 0, -Math.PI / 2, 0.8),
+  at(barrel(1.95, 0.4, 7), 0, 0.82, 0), at((fine ? kuduFine() : kudu()).clone(), 0, 0.82, 0.36, 0, 0.55),
+  at((fine ? kuduFine() : kudu()).clone(), 0.98, 0.8, 0, Math.PI / 2, 0.8), at((fine ? kuduFine() : kudu()).clone(), -0.98, 0.8, 0, -Math.PI / 2, 0.8),
   ...[-0.6, 0, 0.6].map((x) => at(finial().clone(), x, 1.45, 0, 0, 0.6)),
 ]));
 export const pilaster = () => once('pilaster', () => merge([ // unit height
@@ -47,10 +51,10 @@ export const pilaster = () => once('pilaster', () => merge([ // unit height
 export const kalasam = () => once('kalasam', () => lathe(spline([[0.02, 0], [0.32, 0.02], [0.3, 0.1], [0.14, 0.18], [0.16, 0.24], [0.4, 0.42], [0.42, 0.6], [0.24, 0.8], [0.11, 0.86], [0.2, 0.95], [0.13, 1.04], [0.06, 1.1], [0.09, 1.2], [0.05, 1.34], [0.012, 1.62], [0.0, 1.66]], 46), 20));
 
 // Square base, carved cubes joined by octagonal bands, lotus-bud corbels: the Vijayanagara composite pillar
-export const pillar = () => once('pillar', () => { // 4 m tall, 0.56 wide
+export const pillar = () => pair('pillar', 17, (fine) => { // 4 m tall, 0.56 wide
   const W = 0.5, o = (r) => ngon(8, r), p = [];
   p.push(sweep(rect(W, W), [[0.12, 0], [0.12, 0.18], [0.06, 0.22], [0.06, 0.32], [0, 0.36]], { uv: 0.5 }));
-  for (const y of [0.36, 1.42, 2.44]) for (let k = 0; k < 4; k++) { const g = panel(W, 0.66, 1, 1); g.translate(0, y + 0.33, W / 2); g.rotateY((k * Math.PI) / 2); p.push(g); }
+  for (const y of [0.36, 1.42, 2.44]) for (let k = 0; k < 4; k++) { const g = panel(W, 0.66, 1, 1, fine ? 1.15 : 0); g.translate(0, y + 0.33, W / 2); g.rotateY((k * Math.PI) / 2); p.push(g); }
   for (const y of [1.02, 2.08, 3.1]) p.push(sweep(o(0.26), [[0.02, y], [0.05, y + 0.05], [0, y + 0.1], [-0.02, y + 0.14], [0.03, y + 0.18], [-0.02, y + 0.22], [0, y + 0.27], [0.05, y + 0.31], [0.02, y + 0.36]], { uv: 0.6, cap: false }));
   for (const y of [1.02, 1.42, 2.08, 2.44, 3.1]) p.push(at(new THREE.BoxGeometry(W, 0.02, W), 0, y, 0));
   p.push(sweep(o(0.24), [[0, 3.44], [0.16, 3.52], [0.18, 3.6], [0.02, 3.66]], { uv: 0.6 }), sweep(rect(0.5, 0.5), [[0, 3.64], [0.08, 3.68], [0.08, 3.76]]));
@@ -66,14 +70,14 @@ export const pillarPlain = () => once('pillarPlain', () => merge([
 
 // ---- small sculpted figures used on the towers ----
 export async function loadFigures(k = 1) {
-  const lo = [-0.62, 0, -0.32], hi = [0.62, 2.1, 0.42], st = 0.062 / k, L = (s, kn, f) => [s, kn, f];
+  const lo = [-0.62, 0, -0.32], hi = [0.62, 2.1, 0.42], L = (s, kn, f) => [s, kn, f];
   const f = {
     sama: figure({ arms: [[-1, [-0.36, 1.18, 0.02], [-0.3, 0.92, 0.12]], [1, [0.36, 1.18, 0.02], [0.24, 0.98, 0.12]], [-1, [-0.42, 1.3, 0], [-0.4, 1.62, 0.04]], [1, [0.42, 1.3, 0], [0.4, 1.62, 0.04]]], legs: [L(-1, [-0.1, 0.5, 0.02], [-0.1, 0.06, 0]), L(1, [0.1, 0.5, 0.02], [0.1, 0.06, 0])], crown: 1.1, skirt: true }),
     tribhanga: figure({ arms: [[-1, [-0.4, 1.24, 0.03], [-0.46, 1.54, 0.08]], [1, [0.36, 1.14, 0.02], [0.4, 0.84, 0.06]]], legs: [L(-1, [-0.1, 0.5, 0.03], [-0.06, 0.06, 0]), L(1, [0.2, 0.52, 0.12], [0.03, 0.1, 0.04])], crown: 0.9, bust: 1, skirt: true }),
     dvara: figure({ arms: [[-1, [-0.42, 1.2, 0.05], [-0.36, 0.86, 0.16]], [1, [0.44, 1.26, 0.04], [0.5, 1.58, 0.1]], [-1, [-0.46, 1.34, -0.02], [-0.5, 1.68, 0]], [1, [0.36, 1.12, 0.05], [0.2, 0.96, 0.16]]], legs: [L(-1, [-0.12, 0.5, 0.03], [-0.1, 0.06, 0]), L(1, [0.27, 0.56, 0.16], [0.12, 0.24, 0.12])], crown: 1.25, wide: 1.15 }),
   };
   const out = {};
-  for (const n in f) out[n] = await sculpt('fig2-' + n, f[n], lo, hi, st);
+  for (const n in f) { out[n] = await sculpt('fig2-' + n, f[n], lo, hi, k < 0.7 ? 0.105 : 0.085); out[n].userData.fine = await sculpt('fig2f-' + n, f[n], lo, hi, detail.lite ? 0.062 : Math.min(0.042, 0.036 / k)); out[n].userData.fineAt = detail.lite ? 20 : 28; }
   const lady = figure({ arms: [[-1, [-0.27, 1.18, 0.12], [-0.03, 1.24, 0.26]], [1, [0.27, 1.18, 0.12], [0.03, 1.24, 0.26]]], legs: [L(-1, [-0.09, 0.5, 0.02], [-0.09, 0.06, 0]), L(1, [0.09, 0.5, 0.02], [0.09, 0.06, 0])], skirt: true, bust: 0.6 });
   // Vakula Devi: draped, veiled, palms joined
   out.mother = await sculpt('mother', (x, y, z) => { const veil = Math.max(Math.abs(Math.hypot(x / 1.05, (y - 1.62) * 0.8, z + 0.005) - 0.15) - 0.013, z - 0.045 - Math.max(0, 1.5 - y) * 0.1, 1.46 - y), t = (1.6 - y) / 1.2, cape = Math.max(Math.abs(Math.hypot(x / (1.25 + t * 0.5), z * 1.15) - 0.175 - 0.05 * t - 0.006 * Math.sin(Math.atan2(z, x) * 16)) - 0.014, z - 0.035, y - 1.55, 0.35 - y); return smin(lady(x, y, z), Math.min(veil, cape) * 0.8, 0.02); }, lo, hi, 0.026 / k);
