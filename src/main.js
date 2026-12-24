@@ -12,6 +12,7 @@ import { LoadingScreen } from './ui/LoadingScreen.js';
 import { CHAPTERS, SHOTS } from './data/journey.js';
 import { defaultPreset, PRESETS } from './core/quality.js';
 import { GRACE, partId } from './data/graceScenes.js';
+import { keepAwake, awake } from './ui/Awake.js';
 import { store } from './assets/AssetManager.js';
 import { G } from './core/shared.js';
 import { groundH, collide } from './core/layout.js';
@@ -99,5 +100,6 @@ class App {
   save() { store.set('settings', { quality: this.quality, picked: this.picked, full: this.full, grace: this.graceOn, invert: this.invert, pace: this.pace, vol: { ...this.audio.vol } }); }
 }
 App.prototype.ground = groundH;
+App.prototype.awake = awake; keepAwake();
 const app = (globalThis.__tirumala = new App());
 app.boot().catch((e) => { console.error(e); app.loading.fail('Something went wrong while preparing the journey. Reload the page to try again.'); });
