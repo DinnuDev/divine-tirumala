@@ -32,7 +32,7 @@ export async function buildSanctum(ctx) {
     // mango-leaf and marigold string over the lintel
     const c = [0xd98a12, 0x2f5a1c, 0xd98a12, 0xb0321c]; for (let i = 0; i <= 26; i++) { const u = i / 26; B.inst('inPetal', bud, M((u - 0.5) * ow, F + oh - 0.06 - 0.1 * Math.sin(((u * 4) % 1) * Math.PI), z + thick / 2 + 0.2, 0, 0.045), c[i % 4]); }
   };
-  const bud = new THREE.IcosahedronGeometry(1, 1); ctx.assets.plain('inPetal', { roughness: 0.8 }, [0.12, 0.3]);
+  const bud = new THREE.IcosahedronGeometry(1, ctx.q.lite ? 0 : 1); ctx.assets.plain('inPetal', { roughness: 0.8 }, [0.12, 0.3]);
   // the golden door is also seen from the daylit hall outside
   cross(z0 - 0.5, 2.5, 3.5, true); for (const s of [-1, 1]) { const w = X - 1.55; B.add('goldCarved', panel(w, 4.5, 4), M(s * (1.55 + w / 2), Y + 2.7, z0 + 0.035)); B.box('goldCarved', 0.42, 3.55, 0.3, s * 1.44, F, z0 + 0.05); B.add('goldCarved', panel(1.15, 3.35, 3, 2), M(s * 1.17, F + 1.7, z0 - 0.62, (-s * Math.PI) / 2 + s * 0.12)); }
   B.add('goldCarved', panel(3.3, 1.0, 1, 7), M(0, F + 4.1, z0 + 0.1)); B.box('goldCarved', 3.5, 0.3, 0.36, 0, F + 3.5, z0 + 0.08); B.add('gold', kuduFine().clone(), M(0, F + 3.75, z0 + 0.15, 0, [1.7, 0.95, 1.4]));

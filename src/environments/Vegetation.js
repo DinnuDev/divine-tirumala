@@ -121,7 +121,7 @@ export function buildVegetation(assets, q) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCw;').replace('#include <project_vertex>', '#include <project_vertex>\nvCw = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCw;')
       .replace('#include <map_fragment>', 'float lf = vnoise(vCw * 1.5) * 0.55 + vnoise(vCw * 3.9) * 0.45; diffuseColor.rgb *= 0.30 + 1.35 * smoothstep(0.22, 0.82, lf);')
-      .replace('#include <normal_fragment_maps>', 'vec3 jt = vec3(vnoise(vCw * 1.9), vnoise(vCw * 1.9 + 9.0), vnoise(vCw * 1.9 + 21.0)) - 0.5; normal = normalize(normal + (viewMatrix * vec4(jt, 0.0)).xyz * 1.5);');
+      .replace('#include <normal_fragment_maps>', '\n#ifndef LITE\n vec3 jt = vec3(vnoise(vCw * 1.9), vnoise(vCw * 1.9 + 9.0), vnoise(vCw * 1.9 + 21.0)) - 0.5; normal = normalize(normal + (viewMatrix * vec4(jt, 0.0)).xyz * 1.5);\n#endif\n');
   });
   const crowns = [makeCrown(1), makeCrown(7.7)], crowns0 = [makeCrown(1, 0), makeCrown(7.7, 0)];
 
