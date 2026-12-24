@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tirumala: The Divine Journey</title>
+<meta name="claude:search" content="An interactive 3D pilgrimage to Tirumala. A visitor travels from the foothills up the Alipiri steps, over the Seven Hills, through forest and sacred waters, to the temple, the golden Ananda Nilayam and the sanctum. It plays as a film or can be walked freely, with stories to open along the way and original synthesised sound.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14110d">
+<meta name="description" content="An immersive pilgrimage through the sacred abode of Lord Sri Venkateswara.">
+</head>
+<body>
+<canvas id="scene" tabindex="0" aria-label="3D view of the pilgrimage. Use W, A, S, D or the arrow keys to walk and drag to look around."></canvas>
+<div id="shade" aria-hidden="true"></div>
+<div id="hotspots"></div>
+
+<main id="loading">
+  <div class="lamp" aria-hidden="true"><i></i></div>
+  <p class="te" lang="te">తిరుమల</p>
+  <div class="bar" role="progressbar" aria-label="Preparing the journey" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <p id="stage" aria-live="polite">Lighting the lamp</p>
+  <div id="sound" hidden>
+    <p>This journey is made to be heard. All sound is original and plays only if you choose it.</p>
+    <button id="withsound" class="gate" type="button">Enter with sound</button>
+    <button id="nosound" class="plain" type="button">Enter in silence</button>
+  </div>
+  <div id="fail" hidden role="alert"></div>
+</main>
+
+<section id="title" aria-label="Opening" inert>
+  <div class="names">
+    <p class="te" lang="te">తిరుమల</p>
+    <h1>TIRUMALA</h1>
+    <p class="sub">The Divine Journey</p>
+  </div>
+  <div class="call">
+    <p class="line">Seven sacred hills. One divine destination.</p>
+    <p class="about">An immersive pilgrimage through the sacred abode of Lord Sri Venkateswara.</p>
+    <button id="begin" class="gate" type="button">Begin pilgrimage</button>
+  </div>
+</section>
+
+<div id="caption" aria-live="polite"><p></p></div>
+<button id="skipintro" class="plain" type="button" hidden>Skip opening</button>
+
+<div id="ui" inert>
+  <header id="where"><p class="ch"></p><p class="pl"></p></header>
+  <nav id="tools" aria-label="Controls">
+    <button id="b-pause" type="button" aria-label="Pause the film"><svg viewBox="0 0 24 24"><path class="pa" d="M8.5 5.5v13M15.5 5.5v13"/><path class="pb" d="M8 5l11 7-11 7z"/></svg></button>
+    <button id="b-mode" type="button"><svg viewBox="0 0 24 24"><path d="M3.5 7.5h12v9h-12zM15.5 11l5-3v8l-5-3"/></svg><span></span></button>
+    <button id="b-sound" type="button"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="w" d="M15.5 9a4.200 4.200 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="m" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button id="b-set" type="button" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></button>
+  </nav>
+  <button id="near" type="button" hidden><i aria-hidden="true"></i><span></span></button>
+  <footer id="foot">
+    <p id="hint"></p>
+    <div id="route"></div>
+    <button id="next" type="button"></button>
+  </footer>
+  <div id="stick" aria-hidden="true"><i></i></div>
+</div>
+
+<div id="final" inert><p class="om" lang="sa-Latn">Om Namo Venkatesaya</p><p class="note">Stay as long as you wish.</p><button id="replay" class="plain" type="button">Make the journey again</button><button id="wander" class="plain" type="button">Walk here freely</button></div>
+
+<aside id="story" aria-label="Story" inert>
+  <button class="x" type="button" aria-label="Close story"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="body">
+    <p class="te" lang="te"></p><h2></h2><p class="meaning"></p>
+    <div class="leaf" data-row><p class="kind"></p><p class="tale"></p><p class="src"></p></div>
+    <div data-row><h3>What history records</h3><p class="hist"></p></div>
+    <div data-row><h3>What to look for</h3><p class="lookat"></p></div>
+  </div>
+</aside>
+
+<div id="settings" role="dialog" aria-label="Settings" inert>
+  <div class="head"><h2>Settings</h2><button class="x" type="button" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <fieldset id="quality"><legend>Picture quality</legend></fieldset>
+  <label for="s-pace">Travelling pace <output></output></label><input id="s-pace" type="range" min="0.5" max="3" step="0.1">
+  <label for="s-master">Overall volume <output></output></label><input id="s-master" type="range" min="0" max="1" step="0.05">
+  <label for="s-ambient">Nature and bells <output></output></label><input id="s-ambient" type="range" min="0" max="1" step="0.05">
+  <label for="s-music">Music <output></output></label><input id="s-music" type="range" min="0" max="1" step="0.05">
+  <label class="check" for="s-lock"><input id="s-lock" type="checkbox"> First-person mouse look (click the view to capture, Esc to release)</label>
+  <p class="fine">An artistic reconstruction. Distances are compressed, ornament is simplified, and the sanctum image is a devotional interpretation. It is not a survey or a replica, and it is not affiliated with Tirumala Tirupati Devasthanams.</p>
+</div>
+<div id="toast" role="status"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

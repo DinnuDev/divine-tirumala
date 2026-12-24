@@ -1,0 +1,80 @@
+# Tirumala: The Divine Journey
+
+An interactive 3D pilgrimage from the foothills at Tirupati to the sanctum of Sri Venkateswara.
+Built with Three.js, GSAP, custom GLSL and the Web Audio API.
+
+## Run it
+
+```
+npm install
+npm run dev            # development server
+npm run build          # production build in dist/
+npm run preview        # serve the production build
+npm run build:single   # everything in one HTML file, in dist-single/
+```
+
+Serve `dist/` from any static host. It must be served over http(s), not opened as a file.
+Needs WebGL 2.
+
+## Controls
+
+| | |
+|---|---|
+| Walk | W A S D or arrow keys. Shift to hurry. On touch, the pad |
+| Look | Drag. Settings has a mouse-capture option |
+| Zoom | Wheel |
+| Story of the nearest place | E, or click a marker |
+| Film / walk | C |
+| Pause the film | Space |
+| Sound | M |
+
+The film runs through all six chapters without a break, and you can leave or rejoin it at any point.
+Chapters unlock as you reach them. "Onward" always moves to the next one.
+
+## Deploy on Render
+
+`render.yaml` describes a static site. In Render choose New, Blueprint, and pick this repository.
+Or choose New, Static Site, with build command `npm ci && npm run build` and publish directory `dist`.
+
+## How it is made
+
+Everything is generated in code when the page loads. There are no downloaded models, images or recordings.
+
+- `core/layout.js` is the map: terrain height, route, levelled ground, walkable floors, colliders.
+- `shaders/materials.glsl` bakes albedo, normal and AO/roughness/metalness maps on the GPU.
+- `core/geo.js` sweeps mouldings around plans. `environments/Architecture.js` builds pillars, halls and gopurams from them.
+- `core/sdf.js` sculpts figures as distance fields and turns them into meshes. Results are cached in IndexedDB.
+- `shaders/atmosphere.glsl` is used by both the sky and all fog, so far hills fade into the right colour.
+- `scene/PostProcessing.js` has its own ambient occlusion and light-shaft pass, because Three r188 no longer ships SSAO or GTAO passes for `WebGLRenderer`.
+- `data/journey.js` holds the camera choreography. `data/puranicStories.js` holds every word of narrative.
+
+### Replacing procedural assets with models
+
+Put a `.glb` (Draco and KTX2 are supported) in `public/models/` and list it in `manifest.json`:
+
+```json
+{ "models": { "garuda": "garuda.glb" } }
+```
+
+Slots: `garuda`, `gopuram`, `anandaNilayam`, `deity`. A missing or broken file falls back to the procedural version.
+
+### Quality and speed
+
+Settings has Cinematic Ultra, High and Performance. The first visit picks one from the graphics hardware.
+Each caps the pixels drawn per frame, whatever the screen size. If frames still run long, the app steps down one feature at a time and undoes any step that does not help (`SceneManager.adapt`).
+All shaders are compiled and all meshes uploaded while loading, so nothing stalls on the way.
+Terrain, forest density and texture size take effect on the next load.
+
+## What is accurate and what is not
+
+This is an artistic reconstruction, written without access to photographs or drawings.
+
+- **Follows recorded descriptions, from memory:** the order of gateways and halls, a five-storeyed outer gopuram with seven kalasams, a three-storeyed vimana (two square, one circular) with one kalasam, the tank north of the temple, Varaha Swamy on its north-west bank, the seven hills and their names, and the iconography of the image.
+- **Interpreted:** all ornament, sculpture, door panels, shrine details, the Garuda statue and the bathing place at Papavinasanam.
+- **Compressed or arranged:** every distance outside the temple, and the positions of the seven hills.
+- **The sanctum image is a devotional interpretation.** The sanctum is never photographed. Nothing on the figure is animated.
+- **Narratives** are marked as scriptural narrative or devotional tradition, apart from history. No Sanskrit is quoted.
+
+Have the texts in `data/puranicStories.js` and the iconography reviewed by someone with authority in the tradition before any public or temple use.
+
+Not affiliated with Tirumala Tirupati Devasthanams. Fonts: Tiro Telugu and Hind (SIL Open Font License).
