@@ -34,7 +34,7 @@ export async function buildWorld({ scene, assets, q, step, lighting, camera }) {
   await area(0.82, 'Lighting the sanctum', [buildSanctum], -575, -533, 90);
   await area(0.88, 'Welcoming pilgrims', [buildPilgrims], -540, 530, 700);
   await step(0.92, 'Planting the forest'); const veg = buildVegetation(assets, q); scene.add(veg); ctx.veg = veg;
-  await step(0.97, 'Letting in the morning'); ctx.mist = buildMist(q); ctx.dust = buildDust(q); ctx.birds = buildBirds(q); scene.add(ctx.mist, ctx.dust, ctx.birds, buildSmoke(ctx.smoke), fire.build(q.lite ? 4 : 5));
+  await step(0.97, 'Letting in the morning'); ctx.mist = buildMist(q); ctx.dust = buildDust(q); ctx.birds = buildBirds(q); scene.add(ctx.mist, ctx.dust, ctx.birds, buildSmoke(ctx.smoke), fire.build(q.lite ? 2 : 5));
   scene.add(...ctx.rootLights); noReflect.push(ctx.mist, ctx.dust, scene.getObjectByName('smoke'));
   return ctx;
 }

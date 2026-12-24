@@ -46,7 +46,7 @@ export class Lighting {
     G.uSunDir.value.copy(a.sun).lerp(b.sun, t).normalize(); G.uGold.value = L('gold'); G.uHaze.value = L('haze') * (cam.y > 210 ? 0.8 : 1); G.uMist.value = L('mist');
     this.col.set(a.sc).lerp(this.col2.set(b.sc), t); this.sun.color.copy(this.col); this.sun.intensity = L('si'); G.uSunCol.value.copy(this.col).multiplyScalar(L('si') / 4); this.hemi.intensity = L('hemi') * (1 - inn * 0.6); this.hemi.color.setHSL(0.6 - 0.02 * G.uGold.value, 0.24, 0.72); this.scene.environmentIntensity = L('env');
     this.renderer.toneMappingExposure = (L('exp') * 1.02) * (1 + inn * 0.38); this.warm = 0.3 + 0.35 * G.uGold.value; this.ray = (0.55 + 0.35 * G.uGold.value) * (1 - inn);
-    if (this.lite) { this.sun.intensity *= 0.92 * (1 - inn); this.hemi.intensity *= 3.4 * (1 + inn * 3.2); }
+    if (this.lite) { this.sun.intensity *= 0.92 * (1 - inn); this.hemi.intensity *= 3.4 * (1 + inn * 5); }
     for (const [l, k] of ctx.keyLights ?? []) l.intensity = k * THREE.MathUtils.smoothstep(-z, 538, 556);
     // the shadow map covers a wide area and is redrawn only after the visitor has moved well into it
     const high = THREE.MathUtils.clamp((cam.y - YP - 26) / 60, 0, 1) * (z > -380 ? 1 : 0.35), want = Math.round((56 + high * 106) / 26) * 26 + 4; this.age += dt;
