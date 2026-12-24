@@ -57,5 +57,5 @@ export async function buildSanctum(ctx) {
   group.add(shaft([-0.9, Y + 4.9, -562.4], [0, F + 0.9, T.sanctum - 1], 0.1, 0.95, 0xffa850, 0.03), shaft([1.0, Y + 4.9, -562.2], [0, F + 1.2, T.sanctum - 1], 0.1, 0.9, 0xffb868, 0.026), shaft([1.3, Y + 4.7, -533.5], [0.2, F, -541], 0.7, 1.3, 0xffc890, 0.035));
   // key and fill: warm, from lamp height in front of the figure
   const key = new THREE.SpotLight(0xffc48a, 0, 14, 0.42, 0.75, 1.5); key.position.set(-1.35, F + 3.9, -561.2); key.target.position.set(0, F + 1.95, T.sanctum - 1.2); const fill = new THREE.SpotLight(0xffa860, 0, 12, 0.5, 0.9, 1.6); fill.position.set(1.7, F + 1.7, -561.4); fill.target.position.set(0, F + 1.75, T.sanctum - 1.2);
-  ctx.rootLights = [key, key.target, fill, fill.target]; ctx.keyLights = [[key, 13], [fill, 4.5]]; ctx.deity = deity;
+  ctx.rootLights = ctx.q.lite ? [key, key.target] : [key, key.target, fill, fill.target]; ctx.keyLights = ctx.q.lite ? [[key, 19]] : [[key, 13], [fill, 4.5]]; ctx.deity = deity;
 }

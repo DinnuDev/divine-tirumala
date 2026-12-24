@@ -123,7 +123,7 @@ export function buildVegetation(assets, q) {
       .replace('#include <map_fragment>', 'float lf = vnoise(vCw * 1.5) * 0.55 + vnoise(vCw * 3.9) * 0.45; diffuseColor.rgb *= 0.30 + 1.35 * smoothstep(0.22, 0.82, lf);')
       .replace('#include <normal_fragment_maps>', '\n#ifndef LITE\n vec3 jt = vec3(vnoise(vCw * 1.9), vnoise(vCw * 1.9 + 9.0), vnoise(vCw * 1.9 + 21.0)) - 0.5; normal = normalize(normal + (viewMatrix * vec4(jt, 0.0)).xyz * 1.5);\n#endif\n');
   });
-  const crowns = [makeCrown(1), makeCrown(7.7)], crowns0 = [makeCrown(1, 0), makeCrown(7.7, 0)];
+  const crowns = [makeCrown(1, q.lite ? 0 : 1), makeCrown(7.7, q.lite ? 0 : 1)], crowns0 = [makeCrown(1, 0), makeCrown(7.7, 0)];
 
   const CELL = 64, cells = new Map(), R = rng(2024);
   const cellOf = (x, z) => { const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let c = cells.get(k); if (!c) cells.set(k, (c = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, trees: [], near: false })); return c; };
