@@ -3,8 +3,7 @@
 precision highp float;
 in vec2 vUv;
 out vec4 outColor;
-uniform int uMat, uMode;
-uniform float uTexel;
+uniform int uMode;
 
 vec2 h2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
 float h1(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -157,27 +156,35 @@ S silk(vec2 uv) {
   s.c = mix(base * (0.88 + 0.2 * weave), vec3(0.96, 0.66, 0.24), mg);
   s.h = 0.4 + mg * 0.25 + weave * 0.04; s.r = mix(0.52, 0.34, mg); s.m = mg * 0.9; s.ao = 1.0; return s;
 }
+// One small program per material (MAT is defined by the baker). A single program holding all of
+// them takes most of a minute to compile on Windows.
 S surf(vec2 uv) {
   uv = fract(uv);
-  if (uMat == 0) return granite(uv);
-  if (uMat == 1) return blocks(uv, 3.0, 6.0, 0.03, true);
-  if (uMat == 2) return plaster(uv);
-  if (uMat == 3) return goldBeaten(uv);
-  if (uMat == 4) return rock(uv);
-  if (uMat == 5) return soil(uv);
-  if (uMat == 6) return paving(uv);
-  if (uMat == 7) return bark(uv);
-  if (uMat == 8) return silk(uv);
-  if (uMat == 9) return carved(uv, false);
+#if MAT == 0
+  return granite(uv);
+#elif MAT == 1
+  return blocks(uv, 3.0, 6.0, 0.03, true);
+#elif MAT == 2
+  return plaster(uv);
+#elif MAT == 3
+  return goldBeaten(uv);
+#elif MAT == 4
+  return rock(uv);
+#elif MAT == 5
+  return soil(uv);
+#elif MAT == 6
+  return paving(uv);
+#elif MAT == 7
+  return bark(uv);
+#elif MAT == 8
+  return silk(uv);
+#elif MAT == 9
+  return carved(uv, false);
+#else
   return carved(uv, true);
+#endif
 }
-uniform float uRelief;
-void main() {
-  if (uMode == 1) {
-    float a = surf(vUv).h, b = surf(vUv + vec2(uTexel, 0.0)).h, c = surf(vUv + vec2(0.0, uTexel)).h;
-    outColor = vec4(normalize(vec3((a - b) * uRelief, (a - c) * uRelief, uTexel * 100.0)) * 0.5 + 0.5, 1.0);
-    return;
-  }
+void main() { // 0 colour, 1 height, 2 occlusion + roughness + metalness
   S s = surf(vUv);
-  outColor = uMode == 0 ? vec4(max(s.c, 0.0), 1.0) : vec4(clamp(s.ao, 0.0, 1.0), clamp(s.r, 0.05, 1.0), s.m, 1.0);
+  outColor = uMode == 0 ? vec4(max(s.c, 0.0), 1.0) : uMode == 1 ? vec4(s.h, 0.0, 0.0, 1.0) : vec4(clamp(s.ao, 0.0, 1.0), clamp(s.r, 0.05, 1.0), s.m, 1.0);
 }
