@@ -20,7 +20,8 @@ import { buildBirds } from '../effects/Birds.js';
 
 export async function buildWorld({ scene, assets, q, step, lighting, camera }) {
   const fire = new Fire(), ctx = { assets, q, fire, camera, smoke: [], waters: [], updates: [], zones: [] };
-  await step(0.08, 'Raising the hills'); ctx.terrain = buildTerrain(assets, q); scene.add(ctx.terrain);
+  await step(0.05, 'Mixing colours'); await assets.tex.prepare();
+  await step(0.14, 'Raising the hills'); ctx.terrain = buildTerrain(assets, q); scene.add(ctx.terrain);
   await step(0.22, 'Carving stone and gold'); for (const n of assets.tex.names()) { assets.tex.bake(n); } assets.library(); assets.setInteriorEnv(lighting.roomEnv()); await assets.loadExternal();
   await step(0.30, 'Shaping the guardians'); ctx.figs = await loadFigures(q.sdf);
   // each area is its own group with its own builder, so distant areas can be switched off whole
