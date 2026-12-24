@@ -20,7 +20,7 @@ class App {
   constructor() { this.loading = new LoadingScreen(); this.audio = new AudioManager(); this.started = false; this.mode = 'cinema'; this.chapter = 0; this.unlocked = 0; this.pace = 1; }
   async boot() {
     const saved = (await store.get('settings')) ?? {}; this.picked = !!saved.picked && !!PRESETS[saved.quality]; this.quality = this.picked ? saved.quality : defaultPreset(); // only a deliberate choice is remembered
-    this.pace = saved.pace ?? 1; Object.assign(this.audio.vol, saved.vol); this.unlocked = Math.min(5, (await store.get('unlocked')) ?? 0);
+    this.pace = saved.pace ?? 1; this.full = saved.full ?? true; Object.assign(this.audio.vol, saved.vol); this.unlocked = Math.min(5, (await store.get('unlocked')) ?? 0);
     try { this.sm = new SceneManager($('scene'), this.quality); } catch (e) { console.error(e); return this.loading.fail('This journey needs WebGL 2, which this browser could not start. Turn on hardware acceleration, or open the page in a current version of Chrome, Edge, Firefox or Safari.'); }
     this.sm.onLost = () => this.loading.fail('The graphics system stopped responding. Reload the page to continue. If it happens again, choose Performance in Settings.');
     await Promise.all(['400 40px "Tiro Telugu"', '400 16px "Hind"'].map((f) => document.fonts.load(f, 'తిA').catch(() => 0)));
@@ -28,7 +28,7 @@ class App {
     $('begin').onclick = () => this.begin(); $('skipintro').onclick = () => this.introDone?.(); addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => this.audio.suspend(document.hidden));
     // first frame compiles every shader; show it behind the loading screen
     this.cam.play('intro'); this.cam.tween.pause(); this.cam.update(0); await this.loading.step(1, 'Opening the gate'); this.sm.frame(0.016, true); this.loop(); 
-    const sound = await this.loading.askSound(); if (sound) { try { await this.audio.start(); } catch (e) { console.warn('Audio could not start', e); } } this.ui.syncSound(); this.opening();
+    const sound = await this.loading.askSound(this.full); if (sound) { try { await this.audio.start(); } catch (e) { console.warn('Audio could not start', e); } } this.ui.syncSound(); this.opening();
   }
   loop() { let last = performance.now(); this.sm.renderer.setAnimationLoop((now) => { const raw = (now - last) / 1000; if (this.sm.lite && raw < 0.0305) return; last = now; if (this.hold) return; const dt = Math.min(raw, 0.1); this.tick(dt); this.sm.adapt(raw); }); }
   tick(dt, snap) { this.cam.update(dt); this.nav.update(dt); this.sm.frame(dt, snap); if (this.started) { this.spots.update(dt, !this.story.current && !this.ending && (this.mode === 'walk' || this.cam.active)); this.follow(); } this.water(); }
@@ -78,9 +78,9 @@ class App {
   setPace(v) { this.pace = v; this.cam.setSpeed(v); this.nav.speed = 3.4 * v; }
   async setQuality(k) {
     this.picked = true;
-    if (!!PRESETS[k].lite !== this.sm.lite) { this.quality = k; this.ui.toast('Reloading to change the picture.'); await store.set('settings', { quality: k, picked: true, pace: this.pace, vol: { ...this.audio.vol } }); setTimeout(() => location.reload(), 700); return; }
+    if (!!PRESETS[k].lite !== this.sm.lite) { this.quality = k; this.ui.toast('Reloading to change the picture.'); await store.set('settings', { quality: k, picked: true, full: this.full, pace: this.pace, vol: { ...this.audio.vol } }); setTimeout(() => location.reload(), 700); return; }
     this.quality = k; this.sm.setQuality(k); this.save(); this.ui.toast('Sharpness, light and shadow changed now. Forest and stone detail follow on the next visit.'); }
-  save() { store.set('settings', { quality: this.quality, picked: this.picked, pace: this.pace, vol: { ...this.audio.vol } }); }
+  save() { store.set('settings', { quality: this.quality, picked: this.picked, full: this.full, pace: this.pace, vol: { ...this.audio.vol } }); }
 }
 const app = (globalThis.__tirumala = new App());
 app.boot().catch((e) => { console.error(e); app.loading.fail('Something went wrong while preparing the journey. Reload the page to try again.'); });
