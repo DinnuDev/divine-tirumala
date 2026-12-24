@@ -53,6 +53,13 @@ h1 { font: 400 clamp(50px, 10.5vw, 148px)/1 var(--head); letter-spacing: .06em; 
 #caption { position: fixed; inset: auto 0 calc(var(--b) + 118px); z-index: 6; text-align: center; padding: 0 24px; pointer-events: none; } 
 #caption p { display: inline-block; max-width: 34ch; font: 400 clamp(21px, 2.5vw, 32px)/1.35 var(--head); color: #fff5e0; text-shadow: 0 1px 3px rgba(16, 9, 3, .85), 0 0 26px rgba(16, 9, 3, .8); opacity: 0; transform: translateY(8px); transition: opacity 1.4s var(--ease), transform 1.8s var(--ease); text-wrap: balance; } #caption.on p { opacity: 1; transform: none; }
 
+/* scenes of grace: a wider frame, the title in the upper bar's shadow, words in the lower one */
+#bars { --h: 10.5vh; position: fixed; inset: 0; z-index: 4; pointer-events: none; } #bars::before, #bars::after { content: ''; position: absolute; inset: 0 0 auto; height: var(--h); background: #060504; transform: translateY(-101%); transition: transform 1.3s var(--ease); } #bars::after { inset: auto 0 0; transform: translateY(101%); } .grace #bars::before, .grace #bars::after { transform: none; }
+#gracecard { position: fixed; z-index: 6; left: var(--s); top: calc(10.5vh + 18px); max-width: min(46ch, 76vw); pointer-events: none; opacity: 0; transition: opacity 1.6s var(--ease) .5s; text-shadow: 0 1px 10px rgba(12, 7, 3, .95), 0 0 26px rgba(12, 7, 3, .7); } #gracecard.on { opacity: 1; } #gracecard h2 { font: 400 clamp(22px, 2.3vw, 31px)/1.2 var(--head); color: #fff1d4; } .kick { color: #ffdc96; font-size: 15px; } #gracecard .src { color: #e4d9c4; font-size: 15px; margin-top: 4px; }
+.grace #caption { bottom: calc(10.5vh + 16px); } .grace #caption p { max-width: 44ch; font-size: clamp(19px, 2.1vw, 28px); }
+#skipgrace { position: fixed; right: var(--e); bottom: max(6px, calc(5.25vh - 22px)); z-index: 12; }
+#scenes { margin: 0 0 14px; } #scenes p { font-size: 15px; color: var(--dim); } #scenes .scene { display: block; width: 100%; min-height: 40px; text-align: left; font: 400 17px/1.3 var(--head); } #scenes .scene:hover { color: var(--gold); }
+
 #ui { position: fixed; inset: 0; z-index: 7; pointer-events: none; opacity: 0; transition: opacity 1s var(--ease); } .ui-on #ui { opacity: 1; } .ui-on #ui button, .ui-on #stick { pointer-events: auto; }
 #where { position: absolute; top: var(--t); left: var(--s); max-width: 60vw; } #where .ch { font: 400 21px/1.25 var(--head); } #where .pl { color: var(--dim); font-size: 15px; }
 #tools { position: absolute; top: calc(var(--t) - 8px); right: calc(var(--e) - 10px); display: flex; } #tools button { display: flex; align-items: center; gap: 8px; min-width: 44px; padding: 10px; color: var(--ivory); } #tools button:hover { color: var(--gold); } #b-mode span { font-size: 15px; }
