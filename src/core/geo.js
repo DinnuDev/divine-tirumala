@@ -54,6 +54,8 @@ function flip(g) {
   }
 }
 
+// How finely turned and curved parts are cut; set once from the quality preset
+export const detail = { k: 1 };
 export class Builder {
   constructor(mats) { this.m = mats; this.lists = {}; this.insts = new Map(); this.mirrors = new Map(); this.base = new THREE.Matrix4(); this.stack = []; }
   push(m) { this.stack.push(this.base.clone()); this.base.multiply(m); return this; }
@@ -155,10 +157,11 @@ export function panel(w, h, registers = 1, niches = null) {
   g.userData.keepUV = true; return g;
 }
 export function lathe(pts, seg = 24, mod) {
+  seg = Math.round(seg * detail.k);
   const g = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(Math.max(p[0], 0.0001), p[1])), seg);
   if (mod) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = mod(a, y); p.setX(i, x * k); p.setZ(i, z * k); } g.computeVertexNormals(); }
   return g;
 }
 // smooth a coarse profile with a Catmull-Rom spline
-export const spline = (pts, n = 40) => new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(...p))).getPoints(n).map((p) => [p.x, p.y]);
-export const tube = (pts, r, seg = 48, rs = 8, closed = false) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new V(...p)), closed), seg, r, rs, closed);
+export const spline = (pts, n = 40) => { n = Math.round(n * detail.k); return new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(...p))).getPoints(n).map((p) => [p.x, p.y]); };
+export const tube = (pts, r, seg = 48, rs = 8, closed = false) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new V(...p)), closed), Math.round(seg * detail.k), r, Math.round(rs * Math.max(1, detail.k * 0.85)), closed);

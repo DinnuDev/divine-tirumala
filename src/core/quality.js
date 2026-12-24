@@ -1,11 +1,12 @@
 export const isMobile = matchMedia('(pointer: coarse)').matches;
 // px: most pixels drawn per frame, whatever the size of the screen. reach: metres of fully modelled forest.
+// geo: how finely curved parts are cut. leaf: leaf cards per twig. leafUp: sharpness of leaf textures. detail: close-up grain and weathering.
 export const PRESETS = {
-  ultra: { label: 'Cinematic Ultra', dpr: 2, px: 5.2e6, shadow: 4096, texBig: 2048, tex: 1024, cols: 420, rows: 600, trees: 1, grass: 1, reach: 112, ao: 1, msaa: 4, bloom: true, rays: true, reflect: 1024, particles: 1, sdf: 1 },
-  high: { label: 'High', dpr: 1.5, px: 2.3e6, shadow: 2048, texBig: 1024, tex: 1024, cols: 320, rows: 460, trees: 0.75, grass: 0.55, reach: 94, ao: 1, msaa: 4, bloom: true, rays: true, reflect: 512, particles: 0.7, sdf: 0.85 },
-  performance: { label: 'Performance', dpr: 1.5, px: 1.0e6, shadow: 1024, texBig: 1024, tex: isMobile ? 512 : 1024, cols: 220, rows: 320, trees: 0.45, grass: 0.28, reach: isMobile ? 64 : 76, ao: 0, msaa: 0, bloom: true, rays: false, reflect: isMobile ? 0 : 384, particles: 0.4, sdf: 0.75 },
+  ultra: { label: 'Cinematic Ultra', dpr: 2, px: 5.2e6, shadow: 4096, texBig: 2048, tex: 2048, aniso: 16, detail: true, geo: 2, leaf: 5, leafUp: 2, cols: 620, rows: 880, trees: 1.35, grass: 1.7, reach: 130, ao: 1, msaa: 4, bloom: true, rays: true, reflect: 1024, particles: 1, sdf: 1.4 },
+  high: { label: 'High', dpr: 1.5, px: 2.3e6, shadow: 2048, texBig: 2048, tex: 1024, aniso: 16, detail: true, geo: 1.5, leaf: 4, leafUp: 2, cols: 480, rows: 680, trees: 1, grass: 1, reach: 100, orn: 0.75, ao: 1, msaa: 4, bloom: true, rays: true, reflect: 512, particles: 0.7, sdf: 1.15 },
+  performance: { label: 'Performance', dpr: 1.5, px: 1.0e6, shadow: 1024, texBig: isMobile ? 1024 : 2048, tex: isMobile ? 512 : 1024, aniso: 8, detail: !isMobile, geo: isMobile ? 1 : 1.2, leaf: 3, leafUp: isMobile ? 1 : 2, cols: 300, rows: 430, trees: isMobile ? 0.5 : 0.6, grass: isMobile ? 0.3 : 0.45, reach: isMobile ? 66 : 80, orn: isMobile ? 0.4 : 0.55, ao: 0, msaa: 0, bloom: true, rays: false, reflect: isMobile ? 0 : 384, particles: 0.4, sdf: 0.9 },
   // for browsers that draw 3D on the processor: simple shading, no shadows, reflections or screen effects
-  light: { label: 'Light, for computers without a graphics card', lite: true, dpr: 1, px: 2.4e5, shadow: 16, texBig: 512, tex: 256, cols: 130, rows: 200, trees: 0.15, grass: 0.05, reach: 42, orn: 0.27, ao: 0, msaa: 0, bloom: false, rays: false, reflect: 0, particles: 0.12, sdf: 0.55 },
+  light: { label: 'Light, for computers without a graphics card', lite: true, dpr: 1, px: 2.4e5, shadow: 16, texBig: 1024, tex: 512, aniso: 2, geo: 1, leaf: 3, leafUp: 1, cols: 170, rows: 260, trees: 0.2, grass: 0.09, reach: 44, orn: 0.3, ao: 0, msaa: 0, bloom: false, rays: false, reflect: 0, particles: 0.12, sdf: 0.68 },
 };
 const SOFT = /swiftshader|llvmpipe|softpipe|basic render|software/i;
 // First visit: phones, tablets and integrated graphics start light; dedicated graphics start on High.
