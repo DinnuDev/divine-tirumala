@@ -20,7 +20,7 @@ export const G = {
   uWind: { value: 1 },
   uSerp: { value: 0 }, // visibility of the Adisesha ridge line in chapter 3
 };
-export const atmosphereGLSL = atmosphere;
+export let atmosphereGLSL = atmosphere;
 
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vAir;\n#endif';
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vAir = transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif';
@@ -29,6 +29,22 @@ THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = applyAtmos
 
 // Lamps out of reach contribute nothing, so skip their shading entirely.
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,');
+
+// Light mode draws straight to the screen, so haze has to be mixed in before tone mapping.
+export function useLite() {
+  atmosphereGLSL = '\n#define LITE\n' + atmosphere; const C = THREE.ShaderChunk;
+  C.fog_pars_fragment = '#ifdef USE_FOG\n varying vec3 vAir;\n' + atmosphereGLSL + '\n#endif';
+  C.tonemapping_fragment = C.fog_fragment + '\n' + C.tonemapping_fragment; C.fog_fragment = '';
+}
+// The same material with simple shading; every custom shader edit is carried over.
+const cheap = new Map();
+export function liteMaterial(m) {
+  if (!m.isMeshStandardMaterial) return m; if (cheap.has(m)) return cheap.get(m);
+  const stone = m.name === 'dStone', metal = m.metalness > 0.4 && /gold|brass|bronze|silver/i.test(m.name + (m.color.r > 0.6 && !m.map ? 'gold' : '')), l = stone ? new THREE.MeshPhongMaterial({ shininess: 26, specular: new THREE.Color(0.30, 0.25, 0.2) }) : metal ? new THREE.MeshPhongMaterial({ shininess: 34, specular: new THREE.Color(0.55, 0.38, 0.17) }) : new THREE.MeshLambertMaterial();
+  for (const k of ['map', 'vertexColors', 'alphaTest', 'side', 'transparent', 'opacity', 'emissiveIntensity', 'polygonOffset', 'polygonOffsetFactor', 'depthWrite']) l[k] = m[k]; l.color.copy(m.color); if (stone) l.color.multiplyScalar(1.9); l.emissive.copy(m.emissive); l.name = m.name; l.userData = m.userData;
+  if (Object.hasOwn(m, 'onBeforeCompile')) { l.onBeforeCompile = m.onBeforeCompile; l.customProgramCacheKey = () => 'lite' + m.customProgramCacheKey(); }
+  cheap.set(m, l); return l;
+}
 
 export const bindGlobals = (s) => { for (const k in G) s.uniforms[k] = G[k]; };
 THREE.Material.prototype.onBeforeCompile = function (s) { bindGlobals(s); };
