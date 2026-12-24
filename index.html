@@ -10,6 +10,7 @@
 </head>
 <body>
 <canvas id="scene" tabindex="0" aria-label="3D view of the pilgrimage. Use W, A, S, D or the arrow keys to walk and drag to look around."></canvas>
+<div id="veil" aria-hidden="true"></div>
 <div id="shade" aria-hidden="true"></div>
 <div id="hotspots"></div>
 
@@ -22,6 +23,7 @@
     <p>This journey is made to be heard. All sound is original and plays only if you choose it.</p>
     <button id="withsound" class="gate" type="button">Enter with sound</button>
     <button id="nosound" class="plain" type="button">Enter in silence</button>
+    <p id="soft" hidden>This browser is drawing without a graphics card, so a lighter picture is shown. For full detail, turn on graphics acceleration in the browser’s System settings and restart it.</p>
   </div>
   <div id="fail" hidden role="alert"></div>
 </main>

@@ -60,7 +60,7 @@ Slots: `garuda`, `gopuram`, `anandaNilayam`, `deity`. A missing or broken file f
 
 ### Quality and speed
 
-Settings has Cinematic Ultra, High and Performance. The first visit picks one from the graphics hardware.
+Settings has Cinematic Ultra, High, Performance and Light. Light is for browsers that draw 3D on the processor because graphics acceleration is off or missing; it uses simple shading and no shadows or screen effects. The first visit picks one from the graphics hardware.
 Each caps the pixels drawn per frame, whatever the screen size. If frames still run long, the app steps down one feature at a time and undoes any step that does not help (`SceneManager.adapt`).
 All shaders are compiled and all meshes uploaded while loading, so nothing stalls on the way.
 Terrain, forest density and texture size take effect on the next load.
