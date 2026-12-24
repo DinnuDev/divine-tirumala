@@ -22,6 +22,8 @@ export const store = {
   async set(k, v) { const d = await db(); if (!d) return; await new Promise((ok) => { try { const t = d.transaction(STORE, 'readwrite'); t.oncomplete = t.onerror = t.onabort = ok; t.objectStore(STORE).put(v, k); } catch { ok(); /* private browsing: nothing is kept */ } }); },
 };
 
+// strength of the close-up grain for each baked material
+const DETAIL = { granite: 0.7, ashlar: 0.75, plaster: 0.55, paving: 0.6, carved: 0.6, rock: 0.9, bark: 0.5, gold: 0.14, goldCarved: 0.14 };
 const AMB = '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse *= AMB_D; reflectedLight.indirectSpecular *= AMB_S;';
 
 export class AssetManager {
@@ -38,8 +40,18 @@ export class AssetManager {
     });
     m.normalScale.set(normal, normal);
     m.name = name; m.userData.uvScale = scale;
-    if (interior) patch(m, 'int' + interior.join(), (s) => {
-      s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', AMB.replace('AMB_D', interior[0].toFixed(3)).replace('AMB_S', interior[1].toFixed(3)));
+    const det = this.q.detail ? DETAIL[tex] ?? 0 : 0, grain = det ? this.tex.bake('granite').normalMap : null, out = !interior && !/gold|silk/i.test(tex);
+    if (interior || det) patch(m, `pbr${interior ?? ''}|${det}|${out}`, (s) => {
+      let f = s.fragmentShader; if (interior) f = f.replace('#include <lights_fragment_end>', AMB.replace('AMB_D', interior[0].toFixed(3)).replace('AMB_S', interior[1].toFixed(3)));
+      if (det) { // close up: a finer grain over the baked relief. At any distance: weathering in world space, which also hides tiling
+        s.uniforms.tGrain = { value: grain };
+        f = f.replace('#include <common>', '#include <common>\nuniform sampler2D tGrain;').replace('#include <color_fragment>', `#include <color_fragment>
+          { vec3 wp = cameraPosition + vAir; float w1 = vnoise(wp * 0.31) * 0.6 + vnoise(wp * 1.3) * 0.4; diffuseColor.rgb *= 0.80 + 0.40 * w1;
+          ${out ? 'float run = smoothstep(0.52, 0.86, vnoise(vec3(wp.x * 2.6, wp.y * 0.22, wp.z * 2.6)) * 0.7 + w1 * 0.3); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.63, 0.58), run);' : ''} }`)
+          .replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale;
+          vec2 gu = vNormalMapUv * 6.7, gx = dFdx(gu), gy = dFdy(gu); float nearBy = 1.0 - smoothstep(4.0, 24.0, length(vAir)); if (nearBy > 0.0) mapN.xy += (textureGrad(tGrain, gu, gx, gy).xy * 2.0 - 1.0) * ${det.toFixed(2)} * nearBy;
+          normal = normalize(tbn * mapN);`); }
+      s.fragmentShader = f;
     });
     return (this.mats[name] = m);
   }

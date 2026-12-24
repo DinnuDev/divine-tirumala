@@ -15,7 +15,7 @@ const raw = (fragmentShader, uniforms) => new THREE.RawShaderMaterial({ glslVers
 export class TextureManager {
   constructor(renderer, q) {
     this.r = renderer; this.q = q; this.sets = {}; this.targets = [];
-    this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    this.aniso = Math.min(q.aniso ?? 8, renderer.capabilities.getMaxAnisotropy());
     this.quad = new FullScreenQuad(); this.mats = {};
     this.normals = raw(NORMAL, { tH: { value: null }, uTexel: { value: 0 }, uRelief: { value: 1 } });
   }
@@ -41,9 +41,9 @@ export class TextureManager {
     }
     this.r.setRenderTarget(prev); this.r.toneMapping = tm; return (this.sets[name] = set);
   }
-  canvas(w, h, draw, { srgb = true, mip = true } = {}) {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    draw(c.getContext('2d'), w, h);
+  canvas(w, h, draw, { srgb = true, mip = true, up = this.q.leafUp ?? 1 } = {}) {
+    const c = document.createElement('canvas'); c.width = w * up; c.height = h * up;
+    const g = c.getContext('2d'); g.scale(up, up); draw(g, w, h);
     const t = new THREE.CanvasTexture(c);
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = this.aniso; t.generateMipmaps = mip;
@@ -54,6 +54,9 @@ export class TextureManager {
     g.fillStyle = col; g.beginPath(); g.moveTo(0, 0);
     g.bezierCurveTo(len * 0.25, -wid, len * 0.7, -wid * 0.8, len, 0);
     g.bezierCurveTo(len * 0.7, wid * 0.8, len * 0.25, wid, 0, 0); g.fill();
+    // the shaded half of the blade, then midrib and side veins
+    g.fillStyle = 'rgba(8,14,2,.17)'; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(len * 0.25, wid, len * 0.7, wid * 0.8, len, 0); g.lineTo(0, 0); g.fill();
+    if ((this.q.leafUp ?? 1) > 1 && len > 20) { g.strokeStyle = vein; g.globalAlpha = 0.4; g.lineWidth = 0.7; g.beginPath(); for (let i = 1; i < 6; i++) for (const s of [-1, 1]) { const x0 = len * i * 0.15; g.moveTo(x0, 0); g.lineTo(x0 + len * 0.13, s * wid * 0.62 * Math.sin((i / 6.4) * 3.0)); } g.stroke(); g.globalAlpha = 1; }
     g.strokeStyle = vein; g.lineWidth = Math.max(1, len * 0.03); g.beginPath(); g.moveTo(0, 0); g.lineTo(len * 0.95, 0); g.stroke();
     g.restore();
   }
