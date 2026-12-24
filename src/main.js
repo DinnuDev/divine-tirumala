@@ -19,7 +19,8 @@ const $ = (i) => document.getElementById(i), wait = (s) => new Promise((r) => se
 class App {
   constructor() { this.loading = new LoadingScreen(); this.audio = new AudioManager(); this.started = false; this.mode = 'cinema'; this.chapter = 0; this.unlocked = 0; this.pace = 1; }
   async boot() {
-    const saved = (await store.get('settings')) ?? {}; this.quality = PRESETS[saved.quality] ? saved.quality : defaultPreset(); this.pace = saved.pace ?? 1; Object.assign(this.audio.vol, saved.vol); this.unlocked = Math.min(5, (await store.get('unlocked')) ?? 0);
+    const saved = (await store.get('settings')) ?? {}; this.picked = !!saved.picked && !!PRESETS[saved.quality]; this.quality = this.picked ? saved.quality : defaultPreset(); // only a deliberate choice is remembered
+    this.pace = saved.pace ?? 1; Object.assign(this.audio.vol, saved.vol); this.unlocked = Math.min(5, (await store.get('unlocked')) ?? 0);
     try { this.sm = new SceneManager($('scene'), this.quality); } catch (e) { console.error(e); return this.loading.fail('This journey needs WebGL 2, which this browser could not start. Turn on hardware acceleration, or open the page in a current version of Chrome, Edge, Firefox or Safari.'); }
     this.sm.onLost = () => this.loading.fail('The graphics system stopped responding. Reload the page to continue. If it happens again, choose Performance in Settings.');
     await Promise.all(['400 40px "Tiro Telugu"', '400 16px "Hind"'].map((f) => document.fonts.load(f, 'తిA').catch(() => 0)));
@@ -76,9 +77,10 @@ class App {
   onStory(open) { if (open) $('toast').classList.remove('on'); if (this.mode === 'cinema' && !this.ending) { this.cam.pause(open); this.ui.paused(open); } this.nav.keys.clear(); }
   setPace(v) { this.pace = v; this.cam.setSpeed(v); this.nav.speed = 3.4 * v; }
   async setQuality(k) {
-    if (!!PRESETS[k].lite !== this.sm.lite) { this.quality = k; this.ui.toast('Reloading to change the picture.'); await store.set('settings', { quality: k, pace: this.pace, vol: { ...this.audio.vol } }); setTimeout(() => location.reload(), 700); return; }
+    this.picked = true;
+    if (!!PRESETS[k].lite !== this.sm.lite) { this.quality = k; this.ui.toast('Reloading to change the picture.'); await store.set('settings', { quality: k, picked: true, pace: this.pace, vol: { ...this.audio.vol } }); setTimeout(() => location.reload(), 700); return; }
     this.quality = k; this.sm.setQuality(k); this.save(); this.ui.toast('Sharpness, light and shadow changed now. Forest and stone detail follow on the next visit.'); }
-  save() { store.set('settings', { quality: this.quality, pace: this.pace, vol: { ...this.audio.vol } }); }
+  save() { store.set('settings', { quality: this.quality, picked: this.picked, pace: this.pace, vol: { ...this.audio.vol } }); }
 }
 const app = (globalThis.__tirumala = new App());
 app.boot().catch((e) => { console.error(e); app.loading.fail('Something went wrong while preparing the journey. Reload the page to try again.'); });
