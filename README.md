@@ -33,6 +33,10 @@ The film runs through all six chapters without a break, and you can leave or rej
 A short scene of grace follows each of the first five chapters, in the film and on first reaching the next chapter on foot. Each can be skipped, replayed from Settings, or turned off there.
 Chapters unlock as you reach them. "Onward" always moves to the next one.
 
+## Install as an app
+
+The production build is installable and keeps a copy for use without a connection. Chrome and Edge show "Install as an app" under the Begin button and in Settings. On iPhone and iPad use Share, Add to Home Screen; in Safari on a Mac use File, Add to Dock. `public/manifest.webmanifest` describes the app, `src/sw.js` is the service worker, and `vite.config.js` fills in its file list at build time. It needs https or localhost.
+
 ## Deploy on Render
 
 `render.yaml` describes a static site. In Render choose New, Blueprint, and pick this repository.
