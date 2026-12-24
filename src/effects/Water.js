@@ -47,13 +47,13 @@ export function fallingWater(pts, { speed = 1, thin = 0.5, seg = 60 } = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
   const W = Math.max(...pts.map((p) => p[3]));
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: withGlobals({ uSp: { value: speed }, uThin: { value: thin }, uLen: { value: len }, uW: { value: W } }),
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: withGlobals({ uSp: { value: speed }, uThin: { value: thin }, uLen: { value: len }, uW: { value: W }, uRise: { value: 1.1 } }),
     vertexShader: 'varying vec2 vU; varying vec3 vAir; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vAir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec2 vU; varying vec3 vAir; uniform float uSp, uThin, uLen, uW; uniform vec3 uSunCol; ${atmosphereGLSL}
+    fragmentShader: `varying vec2 vU; varying vec3 vAir; uniform float uSp, uThin, uLen, uW, uRise; uniform vec3 uSunCol; ${atmosphereGLSL}
       void main(){ float k = 9.0 / uW, fall = vU.y / uLen; float y = vU.y * (1.0 - 0.35 * fall) - uTime * 5.2 * uSp;
       float a = vnoise(vec3(vU.x * 3.4 * k, y * 0.42, 1.0)), b = vnoise(vec3(vU.x * 9.0 * k, y * 0.95, 5.0)), c = vnoise(vec3(vU.x * 26.0 * k, y * 2.1, 9.0));
       float s = a * 0.45 + b * 0.35 + c * 0.2; float edge = 1.0 - smoothstep(0.30, 0.5, abs(vU.x) / uW + (a - 0.5) * 0.22);
-      float al = smoothstep(uThin * 0.62, uThin * 0.62 + 0.36, s + fall * 0.10) * edge * smoothstep(0.0, 0.03, fall);
+      float al = smoothstep(uThin * 0.62, uThin * 0.62 + 0.36, s + fall * 0.10) * edge * smoothstep(0.0, 0.03, fall) * (1.0 - smoothstep(uRise - 0.06, uRise, fall));
       vec3 col = mix(vec3(0.42, 0.52, 0.56), vec3(0.95, 0.97, 0.98), smoothstep(0.4, 0.72, s)); col *= 0.62 + uSunCol * 0.22;
       gl_FragColor = vec4(applyAtmosphere(col, vAir, cameraPosition), al * 0.92);
         #include <tonemapping_fragment>
