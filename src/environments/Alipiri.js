@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { M, sweep, rect, ratha, lathe, spline } from '../core/geo.js';
 import { sculpt, smin, ell, cap } from '../core/sdf.js';
 import { STEPS, pathX, pathY, floors, box } from '../core/layout.js';
+import { patch } from '../core/shared.js';
 import { rng } from '../core/noise.js';
 import { pathStrip } from './Terrain.js';
 import { gopuram, mandapam, smallLamp, standingLamp, plate, MAT, kuta, hangingBell } from './Architecture.js';
@@ -37,14 +38,40 @@ async function garuda(k) {
     d = smin(d, w * 0.6, 0.03);
     return d;
   };
-  return sculpt('garuda4', f, [-1.15, -0.05, -0.75], [1.15, 1.98, 0.7], 0.0165 / k, (x, y, z) => {
-    const ax = Math.abs(x); const gold = [0.52, 0.33, 0.12], skin = [0.40, 0.225, 0.105], cloth = [0.25, 0.075, 0.04], green = [0.17, 0.155, 0.075];
-    if (y > 1.45 && ax < 0.2) return gold; const X = ax - 0.15, Yw = y - 0.92, v = X * 0.785 - Yw * 0.62; if (z < -0.06 && y > 0.75 && (ax > 0.25 || y > 1.2)) return v < 0.03 ? gold : v < 0.16 ? cloth : v < 0.27 ? green : gold;
-    if (y > 0.76 && y < 0.8 && z > 0.05) return gold; if (y < 0.66 && y > 0.2 && !(z > 0.3 && y < 0.35)) return y < 0.26 ? gold : cloth;
-    const nk = Math.hypot(x, (y - 1.17) * 1.3); if (z > 0.06 && ax < 0.2 && nk > 0.13 && nk < 0.17) return gold; if (ax > 0.09 && ax < 0.19 && y > 1.24 && y < 1.34 && z < 0.08) return gold;
-    return skin;
-  });
+  return sculpt('garuda5', f, [-1.15, -0.05, -0.75], [1.15, 1.98, 0.7], 0.0165 / k);
 }
+// Painted per pixel in the figure's own space, so that every edge stays clean however close one stands
+const garudaPaint = () => patch(new THREE.MeshStandardMaterial({ roughness: 0.44, metalness: 0.45, name: 'garudaGold' }), 'garuda', (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vO; 
+    float bnd(float x, float a, float b) { float w = fwidth(x) + 1e-5; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }`)
+    .replace('#include <map_fragment>', `
+    vec3 gold = vec3(0.52, 0.33, 0.12), skin = vec3(0.40, 0.225, 0.105), cloth = vec3(0.27, 0.06, 0.035), green = vec3(0.13, 0.14, 0.065);
+    float ax = abs(vO.x), X = ax - 0.15, Yw = vO.y - 0.92, u = X * 0.62 + Yw * 0.785, v = X * 0.785 - Yw * 0.62;
+    float wing = step(vO.z, -0.075) * step(0.6, vO.y) * max(step(0.165, ax), step(1.2, vO.y)) * step(vO.y, 1.98);
+    vec3 col = skin;
+    float dh = bnd(vO.y, 0.26, 0.66) * (1.0 - wing), hem = bnd(vO.y, 0.20, 0.26) * (1.0 - wing);
+    vec2 bt = vec2(atan(vO.x, vO.z) * 9.0, vO.y * 26.0); bt.x += 0.5 * mod(floor(bt.y), 2.0); float but = smoothstep(0.24, 0.17, length(fract(bt) - 0.5));
+    col = mix(col, mix(cloth, gold, max(but * 0.8, max(bnd(vO.y, 0.265, 0.285), bnd(vO.y, 0.635, 0.66)))), dh); col = mix(col, gold * (0.82 + 0.18 * sin(vO.y * 420.0)), hem);
+    col = mix(col, gold, step(1.45, vO.y) * step(ax, 0.2) * (1.0 - wing));
+    // feathers: coverts, secondaries and primaries, each with shaft and barbs
+    float row = v < 0.03 ? 0.0 : v < 0.16 ? 1.0 : v < 0.27 ? 2.0 : 3.0, fu = u * (row < 1.5 ? 26.0 : 17.0) / 3.1416 + row * 0.5, fc = abs(fract(fu) - 0.5) * 2.0;
+    vec3 fe = row < 0.5 ? gold : mix(mix(mix(cloth, green, bnd(v, 0.16, 9.0)), gold, bnd(v, 0.27, 9.0)), gold, max(max(bnd(v, 0.022, 0.034), bnd(v, 0.153, 0.166)), bnd(v, 0.263, 0.276)));
+    fe *= 0.72 + 0.36 * smoothstep(1.0, 0.72, fc); fe = mix(fe, gold * 1.15, smoothstep(0.10, 0.04, fc) * step(0.5, row)); fe *= 0.92 + 0.10 * sin(v * 330.0 + fc * 9.0);
+    col = mix(col, fe, wing);
+    // face: open eyes, brows, lips and an upright Namam
+    if (vO.z > 0.05 && vO.y > 1.26 && vO.y < 1.46) {
+      vec2 e = vec2(ax - 0.05, vO.y - 1.392); float px = fwidth(vO.y) + 1e-5, eye = (length(e / vec2(1.0, 0.48 + 0.12 * step(0.0, e.y))) - 0.028), iris = length(e - vec2(0.0, 0.001)) - 0.0115;
+      col = mix(col, vec3(0.03, 0.02, 0.015), smoothstep(px, -px, eye - 0.0045)); col = mix(col, vec3(0.80, 0.76, 0.66), smoothstep(px, -px, eye)); col = mix(col, vec3(0.05, 0.025, 0.012), smoothstep(px, -px, max(iris, eye)));
+      col = mix(col, vec3(0.05, 0.03, 0.02), smoothstep(px, -px, abs(e.y - 0.026 + e.x * e.x * 9.0) - 0.0035) * step(abs(e.x), 0.036));
+      col = mix(col, vec3(0.36, 0.05, 0.04), smoothstep(px, -px, length(vec2(vO.x, (vO.y - 1.292) * 3.2)) - 0.03));
+      float nm = max(abs(ax - 0.011 - (vO.y - 1.41) * 0.10) - 0.0036, abs(vO.y - 1.43) - 0.026); nm = min(nm, max(ax - 0.013, abs(vO.y - 1.4055) - 0.0035)); col = mix(col, vec3(0.86, 0.83, 0.74), smoothstep(px, -px, nm)); col = mix(col, vec3(0.42, 0.04, 0.03), smoothstep(px, -px, max(ax - 0.0032, abs(vO.y - 1.434) - 0.020)));
+    }
+    float gr = vnoise(vO * 38.0) * 0.6 + vnoise(vO * 110.0) * 0.4, big = vnoise(vO * 6.0); col *= 0.80 + 0.26 * gr + 0.14 * big; col = mix(col, col * vec3(0.55, 0.60, 0.50), smoothstep(0.62, 0.9, big) * 0.45);
+    diffuseColor.rgb = col;`)
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (gr - 0.5) * 0.35, 0.2, 0.9);');
+});
 const min2 = Math.min;
 
 // Chakra, Namam and Shankha, the emblems that light up on Gali Gopuram
@@ -62,10 +89,11 @@ export async function buildAlipiri(ctx) {
   const gx = -13.5, gz = 500, gy = 2;
   B.add('granite', sweep(rect(8.4, 8.4), [[0.3, 0], [0.3, 0.3], [0, 0.35], [0, 0.6]]), M(gx, gy, gz)); B.add('carved', sweep(rect(6.2, 6.2), [[0.35, 0.6], [0.35, 0.95], [0.05, 1.05], [0.05, 2.3], [0.4, 2.45], [0.4, 2.7], [0.1, 2.8]], { uv: 0.5 }), M(gx, gy, gz)); B.add('granite', lathe(spline([[2.7, 0], [2.9, 0.18], [2.6, 0.4], [2.45, 0.5], [2.75, 0.7], [2.5, 0.85], [0.01, 0.86]], 30), 32), M(gx, gy + 2.78, gz));
   const ext = assets.models.garuda;
-  if (ext) { ext.position.set(gx, gy + 3.6, gz); group.add(ext); } else { const m = new THREE.Mesh(await garuda(q.sdf), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44, metalness: 0.45 })); m.scale.setScalar(5.2); m.position.set(gx, gy + 3.55, gz); m.rotation.y = 0.35; m.castShadow = m.receiveShadow = true; m.name = 'garuda'; group.add(m);
+  if (ext) { ext.position.set(gx, gy + 3.6, gz); group.add(ext); } else { const m = new THREE.Mesh(await garuda(q.sdf), garudaPaint()); m.scale.setScalar(5.2); m.position.set(gx, gy + 3.55, gz); m.rotation.y = 0.35; m.castShadow = m.receiveShadow = true; m.name = 'garuda'; group.add(m);
     const gold = new THREE.MeshStandardMaterial({ color: 0xc08a35, metalness: 0.85, roughness: 0.38 }), ring = (r, t, x, y, z, rx, ry, rz, sx = 1, sy = 1) => { const o = new THREE.Mesh(new THREE.TorusGeometry(r, t, 8, 36), gold); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, 1); o.castShadow = true; m.add(o); };
-    ring(0.125, 0.018, 0, 1.445, 0.01, 1.57, 0, 0); ring(0.112, 0.014, 0, 1.49, 0.01, 1.57, 0, 0); ring(0.135, 0.016, 0, 1.13, 0.075, 1.0, 0, 0, 1, 1.05); ring(0.185, 0.014, 0, 1.07, 0.075, 0.72, 0, 0, 1, 1.05); ring(0.19, 0.022, 0, 0.665, 0.0, 1.57, 0, 0, 1.03, 0.86); ring(0.2, 0.014, 0, 0.625, 0.0, 1.57, 0, 0, 1.05, 0.88);
-    for (const s of [-1, 1]) { ring(0.075, 0.015, s * 0.305, 0.97, 0.055, 1.35, s * -0.35, 0); ring(0.052, 0.011, s * 0.115, 0.945, 0.25, 0.2, s * 1.1, 0); ring(0.052, 0.011, s * 0.145, 0.93, 0.232, 0.2, s * 1.1, 0); }
+    ring(0.125, 0.018, 0, 1.445, 0.01, 1.57, 0, 0); ring(0.112, 0.014, 0, 1.49, 0.01, 1.57, 0, 0); ring(0.135, 0.015, 0, 1.165, 0.03, -1.05, 0, 0, 1.05, 1.05); ring(0.195, 0.013, 0, 1.165, 0.032, -0.82, 0, 0, 1.0, 1.05); ring(0.19, 0.022, 0, 0.665, 0.0, 1.57, 0, 0, 1.03, 0.86); ring(0.2, 0.014, 0, 0.625, 0.0, 1.57, 0, 0, 1.05, 0.88);
+    const on = (a, b, t, r, w, s) => { const A = new THREE.Vector3(a[0] * s, a[1], a[2]), C = new THREE.Vector3(b[0] * s, b[1], b[2]), o = new THREE.Mesh(new THREE.TorusGeometry(r, w, 10, 40), gold); o.position.copy(A).lerp(C, t); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), C.sub(A).normalize()); o.castShadow = true; m.add(o); };
+    for (const s of [-1, 1]) { on([0.26, 1.08, 0], [0.36, 0.83, 0.13], 0.42, 0.077, 0.013, s); on([0.26, 1.08, 0], [0.36, 0.83, 0.13], 0.52, 0.075, 0.009, s); for (const t of [0.66, 0.74, 0.82]) on([0.36, 0.83, 0.13], [0.035, 0.98, 0.30], t, 0.053, 0.0085, s); }
     ring(0.078, 0.012, -0.212, 0.17, 0.365, 1.57, 0, 0); }
   box(gx - 4.6, gx + 4.6, gz - 4.6, gz + 4.6);
   // ---- resting hall and small shrine opposite
@@ -78,7 +106,7 @@ export async function buildAlipiri(ctx) {
 
   // ---- the stair
   const flight = (i) => ({ z0: S.z0 - i * (S.run + S.landing), y0: S.y0 + (i * (S.y1 - S.y0)) / S.flights });
-  const rise = (S.y1 - S.y0) / S.flights, per = 88, R = rng(12), tread = sweep(rect(S.width, S.run / per + 0.05), [[0, 0], [0, 0.24], [-0.015, 0.265]]);
+  const rise = (S.y1 - S.y0) / S.flights, per = 88, R = rng(12), tread = sweep(rect(S.width, S.run / per + 0.05), [[0, 0], [0, 0.205], [0.012, 0.218], [0.016, 0.236], [0.01, 0.254], [-0.008, 0.265]]);
   const mark = new THREE.CircleGeometry(0.04, 9), kum = new THREE.CircleGeometry(0.015, 7);
   for (let i = 0; i < S.flights; i++) {
     const f = flight(i);

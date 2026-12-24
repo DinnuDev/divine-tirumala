@@ -2,7 +2,7 @@
 // gopurams, pillared halls and lamps. All parametric; ornament is real geometry, instanced.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { M, rect, ngon, ratha, sweep, scaleProf, PROF, panel, lathe, spline, boxUV } from '../core/geo.js';
+import { detail, M, rect, ngon, ratha, sweep, scaleProf, PROF, panel, lathe, spline, boxUV } from '../core/geo.js';
 import { sculpt, figure, smin } from '../core/sdf.js';
 import { box, colliders } from '../core/layout.js';
 
@@ -16,17 +16,17 @@ const at = (g, ...a) => g.applyMatrix4(M(...a));
 // Horseshoe gable (kudu): ogee outline with scrolled feet and a crest, a small figure in the opening. Faces +z, about 1 x 1.
 const ogee = () => { const s = new THREE.Shape(); s.moveTo(-0.34, 0); s.quadraticCurveTo(-0.62, -0.02, -0.56, 0.16); s.quadraticCurveTo(-0.46, 0.16, -0.44, 0.22); s.bezierCurveTo(-0.56, 0.5, -0.36, 0.78, -0.14, 0.86); s.quadraticCurveTo(-0.03, 0.92, 0, 1.12); s.quadraticCurveTo(0.03, 0.92, 0.14, 0.86); s.bezierCurveTo(0.36, 0.78, 0.56, 0.5, 0.44, 0.22); s.quadraticCurveTo(0.46, 0.16, 0.56, 0.16); s.quadraticCurveTo(0.62, -0.02, 0.34, 0); s.closePath(); const h = new THREE.Path(); h.moveTo(-0.2, 0.1); h.lineTo(0.2, 0.1); h.bezierCurveTo(0.4, 0.36, 0.26, 0.66, 0, 0.72); h.bezierCurveTo(-0.26, 0.66, -0.4, 0.36, -0.2, 0.1); s.holes.push(h); return s; };
 const inner = (n) => [at(new THREE.SphereGeometry(0.13, n, n - 2), 0, 0.26, 0.05, 0, [1.25, 1, 0.6]), at(new THREE.SphereGeometry(0.085, n, n - 2), 0, 0.46, 0.06), at(new THREE.ConeGeometry(0.06, 0.16, n), 0, 0.59, 0.06), at(new THREE.PlaneGeometry(0.62, 0.66), 0, 0.4, 0.0)];
-export const kudu = () => once('kudu', () => merge([new THREE.ExtrudeGeometry(ogee(), { depth: 0.12, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.035, bevelSegments: 1, curveSegments: 3 }), ...inner(6)]));
+export const kudu = () => once('kudu', () => merge([new THREE.ExtrudeGeometry(ogee(), { depth: 0.12, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.035, bevelSegments: detail.k > 1.3 ? 2 : 1, curveSegments: Math.round(3 * detail.k) }), ...inner(Math.round(6 * detail.k))]));
 // the same ornament with beaded and petalled borders, for places seen close up
 export const kuduFine = () => once('kuduFine', () => {
-  const p = [new THREE.ExtrudeGeometry(ogee(), { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.04, bevelSegments: 3, curveSegments: 12 }), ...inner(12)], out = ogee().getSpacedPoints(64), hole = ogee().holes[0].getSpacedPoints(34);
+  const p = [new THREE.ExtrudeGeometry(ogee(), { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.04, bevelSegments: 3, curveSegments: Math.round(12 * detail.k) }), ...inner(Math.round(12 * detail.k))], out = ogee().getSpacedPoints(64), hole = ogee().holes[0].getSpacedPoints(34);
   out.forEach((q, i) => { if (q.y < 0.17 || i % 2) return; const a = Math.atan2(q.y - 0.42, q.x), g = new THREE.SphereGeometry(0.05, 7, 5); g.scale(1.5, 0.62, 0.7); p.push(at(g, q.x * 1.06, 0.42 + (q.y - 0.42) * 1.06, 0.05, 0, 1, 0, a)); });
   hole.forEach((q) => p.push(at(new THREE.SphereGeometry(0.017, 6, 4), q.x * 1.13, 0.4 + (q.y - 0.4) * 1.1, 0.165)));
   for (const s of [-1, 1]) { p.push(at(new THREE.TorusGeometry(0.06, 0.022, 6, 16), s * 0.5, 0.075, 0.15), at(new THREE.SphereGeometry(0.03, 8, 6), s * 0.5, 0.075, 0.16)); p.push(at(new THREE.CylinderGeometry(0.02, 0.026, 0.42, 7), s * 0.21, 0.31, 0.12)); }
   p.push(at(new THREE.SphereGeometry(0.06, 10, 8), 0, 0.83, 0.15, 0, [1.3, 1, 0.8]), at(new THREE.SphereGeometry(0.03, 8, 6), 0, 0.97, 0.12)); return merge(p);
 });
 const barrelShape = (r) => { const s = new THREE.Shape(); s.absarc(0, r * 0.62, r, -0.62, Math.PI + 0.62, false); s.lineTo(-r * 0.72, 0); s.lineTo(r * 0.72, 0); return s; };
-export function barrel(len, r, seg = 10) { const g = new THREE.ExtrudeGeometry(barrelShape(r), { depth: len, bevelEnabled: false, curveSegments: seg }); g.rotateY(Math.PI / 2); g.translate(-len / 2, 0, 0); return g; }
+export function barrel(len, r, seg = 10) { const g = new THREE.ExtrudeGeometry(barrelShape(r), { depth: len, bevelEnabled: false, curveSegments: Math.round(seg * detail.k) }); g.rotateY(Math.PI / 2); g.translate(-len / 2, 0, 0); return g; }
 export const finial = () => once('finial', () => lathe([[0.02, 0], [0.12, 0.02], [0.05, 0.08], [0.17, 0.2], [0.13, 0.3], [0.04, 0.34], [0.1, 0.4], [0.03, 0.46], [0.012, 0.62], [0, 0.63]], 6));
 export const kuta = () => once('kuta', () => merge([
   sweep(rect(0.86, 0.86), [[0.06, 0], [0.06, 0.08], [0, 0.1], [0, 0.55], [0.16, 0.56], [0.13, 0.68], [-0.08, 0.76], [-0.08, 0.86]]),

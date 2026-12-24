@@ -1,17 +1,18 @@
 // Chapter 3. The overlook, the big falls, rocks and cliff shrine. The seven summits themselves are
 // part of the terrain (see core/layout.js), joined by the ridge line that stands for Adisesha.
 import * as THREE from 'three';
-import { M, sweep, ngon } from '../core/geo.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { detail, M, sweep, ngon } from '../core/geo.js';
 import { terrainH, pathX, pathY, floors, colliders, clearD } from '../core/layout.js';
 import { noise3, rng } from '../core/noise.js';
 import { meshH } from './Terrain.js';
 import { fallingWater } from '../effects/Water.js';
 import { mandapam, standingLamp, smallLamp, kuta, hangingBell } from './Architecture.js';
 
-export function boulder(seed, sub = 3) {
-  const g = new THREE.IcosahedronGeometry(1, sub), p = g.attributes.position, v = new THREE.Vector3();
+export function boulder(seed, sub = Math.round(3 * detail.k ** 1.4)) {
+  let g = new THREE.IcosahedronGeometry(1, sub); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g, 1e-4); const p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i); const n = noise3(v.x * 1.1 + seed, v.y * 1.1, v.z * 1.1) * 0.7 + noise3(v.x * 3 + seed, v.y * 3, v.z * 3) * 0.22, st = Math.round(v.y * 4 + n) * 0.03;
+    v.fromBufferAttribute(p, i); const n = noise3(v.x * 1.1 + seed, v.y * 1.1, v.z * 1.1) * 0.7 + noise3(v.x * 3 + seed, v.y * 3, v.z * 3) * 0.22 + noise3(v.x * 8 + seed, v.y * 8, v.z * 8) * 0.07, st = Math.round(v.y * 4 + n) * 0.03;
     v.multiplyScalar(1 + n + st); v.y *= 0.72; p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals(); return g;

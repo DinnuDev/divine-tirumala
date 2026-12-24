@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng, noise2, smooth } from '../core/noise.js';
 import { terrainH, clearD, pathX, colliders } from '../core/layout.js';
+import { detail } from '../core/geo.js';
 import { patch, G } from '../core/shared.js';
 
 const V = THREE.Vector3;
@@ -39,7 +40,7 @@ function branchTube(a, b, r0, r1, sides = 6) {
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(r0 * 4)), uv.getY(i) * a.distanceTo(b) * 0.35);
   return g;
 }
-function makeTree(seed, { h, trunk, spread, levels = 3, kids = 4, card, cards = 3, r = 0.3, flat = 0.75, lean = 0.06 }) {
+function makeTree(q, seed, { h, trunk, spread, levels = 3, kids = 4, card, cards = q.leaf, r = 0.3, flat = 0.75, lean = 0.06 }) {
   const R = rng(seed), wood = [], leaves = [], c = new V(0, h * 0.72, 0);
   const cardAt = (p, s) => {
     for (let i = 0; i < cards; i++) {
@@ -54,7 +55,7 @@ function makeTree(seed, { h, trunk, spread, levels = 3, kids = 4, card, cards = 
   const grow = (p, d, len, rad, lv) => {
     const mid = p.clone().addScaledVector(d, len * 0.5).add(new V((R() - 0.5) * len * 0.12, 0, (R() - 0.5) * len * 0.12));
     const e = p.clone().addScaledVector(d, len).add(new V((R() - 0.5) * len * 0.15, 0, (R() - 0.5) * len * 0.15));
-    const sd = lv === levels ? 9 : lv > 1 ? 6 : 4;
+    const sd = Math.round((lv === levels ? 9 : lv > 1 ? 6 : 4) * detail.k);
     wood.push(branchTube(p, mid, rad, rad * 0.82, sd), branchTube(mid, e, rad * 0.82, rad * 0.62, sd));
     if (lv <= 1) { cardAt(e, card * (0.8 + R() * 0.5)); if (R() > 0.45) cardAt(mid, card * 0.8); return; }
     const k = kids + (R() > 0.5 ? 1 : 0), a0 = R() * 6.283;
@@ -110,11 +111,11 @@ export function buildVegetation(assets, q) {
   const woodMat = patch(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normalMap, roughness: 0.95 }), 'wood', (s) => windVert(s, '0.012 * max(position.y - 2.0, 0.0)'));
   const lm = { broad: leafMaterial(T.foliage('broad')), small: leafMaterial(T.foliage('small')), flame: leafMaterial(T.foliage('flame')), champa: leafMaterial(T.foliage('champa')), frond: leafMaterial(T.frond(), '0.016 * position.y') };
   const species = [
-    { ...makeTree(3, { h: 10, trunk: 3.6, spread: 0.85, card: 2.3, kids: 4, r: 0.36 }), m: lm.broad, w: 0.30, s: [0.8, 1.35] },
-    { ...makeTree(11, { h: 12, trunk: 5.2, spread: 0.62, card: 1.9, kids: 4, r: 0.27 }), m: lm.small, w: 0.30, s: [0.75, 1.25] },
-    { ...makeTree(29, { h: 9, trunk: 2.7, spread: 1.0, card: 2.2, kids: 4, r: 0.4, flat: 0.5 }), m: lm.small, w: 0.15, s: [0.8, 1.3] },
-    { ...makeTree(41, { h: 8, trunk: 2.8, spread: 0.95, card: 1.9, kids: 3, r: 0.25, flat: 0.55 }), m: lm.flame, w: 0.06, s: [0.75, 1.1] },
-    { ...makeTree(53, { h: 6, trunk: 2.1, spread: 0.85, card: 1.7, kids: 3, r: 0.17 }), m: lm.champa, w: 0.07, s: [0.75, 1.15] },
+    { ...makeTree(q, 3, { h: 10, trunk: 3.6, spread: 0.85, card: 2.3, kids: 4, r: 0.36 }), m: lm.broad, w: 0.30, s: [0.8, 1.35] },
+    { ...makeTree(q, 11, { h: 12, trunk: 5.2, spread: 0.62, card: 1.9, kids: 4, r: 0.27 }), m: lm.small, w: 0.30, s: [0.75, 1.25] },
+    { ...makeTree(q, 29, { h: 9, trunk: 2.7, spread: 1.0, card: 2.2, kids: 4, r: 0.4, flat: 0.5 }), m: lm.small, w: 0.15, s: [0.8, 1.3] },
+    { ...makeTree(q, 41, { h: 8, trunk: 2.8, spread: 0.95, card: 1.9, kids: 3, r: 0.25, flat: 0.55 }), m: lm.flame, w: 0.06, s: [0.75, 1.1] },
+    { ...makeTree(q, 53, { h: 6, trunk: 2.1, spread: 0.85, card: 1.7, kids: 3, r: 0.17 }), m: lm.champa, w: 0.07, s: [0.75, 1.15] },
     { ...makePalm(7), m: lm.frond, w: 0.12, s: [0.8, 1.2], low: true },
   ];
   const crownMat = patch(new THREE.MeshStandardMaterial({ roughness: 0.92, envMapIntensity: 0.5 }), 'crown', (s) => {
@@ -123,7 +124,7 @@ export function buildVegetation(assets, q) {
       .replace('#include <map_fragment>', 'float lf = vnoise(vCw * 1.5) * 0.55 + vnoise(vCw * 3.9) * 0.45; diffuseColor.rgb *= 0.30 + 1.35 * smoothstep(0.22, 0.82, lf);')
       .replace('#include <normal_fragment_maps>', '\n#ifndef LITE\n vec3 jt = vec3(vnoise(vCw * 1.9), vnoise(vCw * 1.9 + 9.0), vnoise(vCw * 1.9 + 21.0)) - 0.5; normal = normalize(normal + (viewMatrix * vec4(jt, 0.0)).xyz * 1.5);\n#endif\n');
   });
-  const crowns = [makeCrown(1, q.lite ? 0 : 1), makeCrown(7.7, q.lite ? 0 : 1)], crowns0 = [makeCrown(1, 0), makeCrown(7.7, 0)];
+  const cd = q.lite ? 0 : q.geo > 1.3 ? 2 : 1, crowns = [makeCrown(1, cd), makeCrown(7.7, cd)], crowns0 = [makeCrown(1, 0), makeCrown(7.7, 0)];
 
   const CELL = 64, cells = new Map(), R = rng(2024);
   const cellOf = (x, z) => { const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let c = cells.get(k); if (!c) cells.set(k, (c = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, trees: [], near: false })); return c; };
@@ -175,7 +176,7 @@ export function buildVegetation(assets, q) {
   }
   // undergrowth along the route
   const grassTex = T.grass(), gm = leafMaterial(grassTex, '0.09 * position.y * position.y'), sm = leafMaterial(T.foliage('small'), '0.03 * position.y');
-  const tuft = mergeGeometries([0, 1.05, 2.1].map((a) => { const g = new THREE.PlaneGeometry(1, 0.62); g.translate(0, 0.29, 0); g.rotateY(a); const n = g.attributes.normal; for (let i = 0; i < 4; i++) n.setXYZ(i, 0, 1, 0); return g; }));
+  const tuft = mergeGeometries([0, 1.05, 2.1].map((a) => { const g = new THREE.PlaneGeometry(1, 0.62, 1, q.lite ? 1 : 3); g.translate(0, 0.29, 0); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getY(i) ** 2 * 0.45); } g.rotateY(a); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return g; }));
   const shrub = makeShrub(4).leaf, under = [];
   const scatter = (geo, mat, count, minD, spread, s0, s1, dist) => {
     const by = new Map();

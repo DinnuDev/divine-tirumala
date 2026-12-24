@@ -1,6 +1,6 @@
 // Chapter 4. Upper Tirumala: forest path, Akasa Ganga, Papavinasanam, deer in the clearings.
 import * as THREE from 'three';
-import { M, sweep, rect, lathe } from '../core/geo.js';
+import { detail, M, sweep, rect, lathe } from '../core/geo.js';
 import { sculpt, smin, ell, cap } from '../core/sdf.js';
 import { terrainH, pathX, pathY, YP, floors, colliders, box, BRANCHES } from '../core/layout.js';
 import { noise3, rng } from '../core/noise.js';
@@ -9,11 +9,11 @@ import { boulder } from './SevenHills.js';
 import { mandapam, standingLamp, smallLamp, kuta, hangingBell, pilaster } from './Architecture.js';
 
 function cliff(cx, cz, y0, h, r0, a0, a1) { // horseshoe of layered quartzite, open towards the path
-  const U = 90, W = 56, pos = [], uv = [], ix = [];
+  const U = Math.round(90 * detail.k), W = Math.round(56 * detail.k), pos = [], uv = [], ix = [];
   for (let j = 0; j <= W; j++) for (let i = 0; i <= U; i++) {
     const a = a0 + ((a1 - a0) * i) / U, face = Math.min(1, j / (W * 0.78)), back = Math.max(0, (j / W - 0.78) / 0.22), ca = Math.cos(a), sa = Math.sin(a), side = Math.pow(Math.abs((i / U) * 2 - 1), 3);
     let y = y0 - 0.6 + face * h * (1 - side * 0.93); const st = y * 0.62 + noise3(ca * 2, y * 0.15, sa * 2) * 1.4, f = st - Math.floor(st);
-    let r = r0 + face * 1.6 + (f < 0.82 ? 0 : (f - 0.82) * 3.4) * (0.6 + noise3(Math.floor(st) * 3.1, ca * 3, sa * 3)) + noise3(ca * 4 + 3, y * 0.35, sa * 4) * 2.2 + noise3(ca * 13, y * 1.1, sa * 13) * 0.55;
+    let r = r0 + face * 1.6 + (f < 0.82 ? 0 : (f - 0.82) * 3.4) * (0.6 + noise3(Math.floor(st) * 3.1, ca * 3, sa * 3)) + noise3(ca * 4 + 3, y * 0.35, sa * 4) * 2.2 + noise3(ca * 13, y * 1.1, sa * 13) * 0.55 + noise3(ca * 34, y * 3, sa * 34) * 0.2;
     if (back) { r += back * 13 * (1 - side * 0.7); y = THREE.MathUtils.lerp(y, terrainH(cx + ca * (r + 1), cz + sa * (r + 1)) - 1.2, back ** 1.6); }
     pos.push(cx + ca * r, y, cz + sa * r); uv.push(a * r0 * 0.12, y * 0.12 + back);
   }
