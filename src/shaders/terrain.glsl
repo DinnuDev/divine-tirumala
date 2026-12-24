@@ -14,7 +14,10 @@ Ground shadeTerrain(float dist) {
   vec3 n = normalize(vWn); float n1 = vnoise(vec3(vWp.xz * 0.021, 1.0)), c1 = vnoise(vec3(vWp.xz * 0.27, 2.0));
   float cliff = smoothstep(0.40, 0.62, 1.0 - n.y + (n1 - 0.5) * 0.2 + (c1 - 0.5) * 0.24);
   vec3 soil = texture2D(tSoil, vWp.xz * 0.12).rgb, rock = texture2D(tRock, vec2(abs(n.x) > abs(n.z) ? vWp.z : vWp.x, vWp.y + n1 * 5.0) * 0.03).rgb * mix(vec3(0.58, 0.60, 0.60), vec3(0.92, 0.76, 0.63), n1);
-  vec3 canopy = mix(vec3(0.02, 0.036, 0.012), vec3(0.10, 0.128, 0.036), smoothstep(0.15, 0.85, c1)); canopy = mix(canopy, vec3(0.13, 0.12, 0.045), smoothstep(0.6, 0.9, n1) * 0.5);
+  // tree tops: clumps from the noise, leaves and gaps from the rock texture's own grain
+  float leaf = cliff < 0.98 ? dot(texture2D(tRock, vWp.xz * 0.031).rgb, vec3(1.1)) : 0.5;
+  if (dist < 32.0) { float pebble = dot(texture2D(tSoil, vWp.zx * 0.71).rgb, vec3(1.15)), nearBy = 1.0 - smoothstep(5.0, 32.0, dist); soil *= mix(1.0, 0.42 + pebble, nearBy); rock *= mix(1.0, 0.5 + pebble, nearBy * 0.7); }
+  vec3 canopy = mix(vec3(0.016, 0.032, 0.010), vec3(0.105, 0.138, 0.036), smoothstep(0.18, 0.86, c1 * 0.55 + leaf * 0.55 - 0.06)); canopy = mix(canopy, vec3(0.13, 0.12, 0.045), smoothstep(0.6, 0.9, n1) * 0.5);
   Ground g; g.col = mix(mix(soil, canopy, (1.0 - cliff) * vMask.z * mix(0.5, 1.0, smoothstep(30.0, 120.0, dist))), rock, cliff); g.nrm = n; g.rough = 1.0; return g;
 }
 #else

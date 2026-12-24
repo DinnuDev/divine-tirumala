@@ -87,7 +87,7 @@ float seg(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, d = b - a; float t 
 // Relief frieze: figures standing in arched niches between pilasters, with bead and lotus-petal courses.
 float carving(vec2 uv) {
   vec2 p = vec2(uv.x * 4.0, uv.y * 2.0); vec2 id = floor(p); vec2 q = fract(p); q.x = q.x * 2.0 - 1.0; // q.x -1..1, q.y 0..1
-  float k = h1(mod(id, vec2(4.0, 2.0)) + 11.0), sg = k > 0.5 ? 1.0 : -1.0, h = 0.0;
+  float k = fract(id.x * 0.37 + id.y * 0.61 + 0.13), sg = k > 0.5 ? 1.0 : -1.0, h = 0.0;
   float inY = step(0.17, q.y) * step(q.y, 0.86);
   float pil = smoothstep(0.80, 0.84, abs(q.x)); float cap = smoothstep(0.72, 0.75, q.y) * smoothstep(0.86, 0.85, q.y) * smoothstep(0.70, 0.74, abs(q.x));
   h = max(h, inY * max(pil * (0.52 + 0.10 * sin(q.y * 60.0) + 0.09 * cos((abs(q.x) - 0.92) * 118.0)), cap * (0.68 + 0.12 * sin(q.y * 170.0))));
