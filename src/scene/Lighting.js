@@ -32,18 +32,18 @@ export class Lighting {
     return this.pm.fromScene(s, 0.02).texture;
   }
   // sky reflections for each part of the route are baked once, while loading
-  bakeEnv(clouds) {
+  bakeEnv(clouds, air) {
     if (this.lite) { this.envs = []; return; }
     const save = [G.uGold.value, G.uSunDir.value.clone(), G.uIn.value], parent = this.sky.parent; G.uIn.value = 0;
     this.skyScene.add(this.sky, new THREE.Mesh(new THREE.CircleGeometry(50, 24).rotateX(-Math.PI / 2).translate(0, -3, 0), new THREE.MeshBasicMaterial({ color: 0x3a3222 })));
-    this.envs = [0, 2, 3, 5, 7].map((k) => { G.uGold.value = KEYS[k].gold; G.uSunDir.value.copy(KEYS[k].sun); clouds?.forLight(); return { z: KEYS[k].z, tex: this.pm.fromScene(this.skyScene, 0, 0.1, 100).texture }; });
+    this.envs = [0, 2, 3, 5, 7].map((k) => { G.uGold.value = KEYS[k].gold; G.uSunDir.value.copy(KEYS[k].sun); air?.update(); clouds?.forLight(); return { z: KEYS[k].z, tex: this.pm.fromScene(this.skyScene, 0, 0.1, 100).texture }; });
     parent.add(this.sky); [G.uGold.value, , G.uIn.value] = save; G.uSunDir.value.copy(save[1]); this.scene.environment = this.envs[0].tex;
   }
   update(cam, dt, ctx, snap) {
     const z = cam.z; let i = 0; while (i < KEYS.length - 2 && z < KEYS[i + 1].z) i++; const a = KEYS[i], b = KEYS[i + 1], t = THREE.MathUtils.clamp((a.z - z) / (a.z - b.z), 0, 1), L = (k) => a[k] + (b[k] - a[k]) * t;
     // inside: daylight is shut out as the golden door is passed
     const deep = Math.abs(cam.x) < 6 && cam.y < YP + 5.6 ? THREE.MathUtils.smoothstep(-z, 533, 545) : 0; G.uIn.value += (deep - G.uIn.value) * (snap ? 1 : Math.min(1, dt * 2.2)); const inn = G.uIn.value;
-    G.uSunDir.value.copy(a.sun).lerp(b.sun, t).normalize(); G.uGold.value = L('gold'); G.uHaze.value = L('haze') * (cam.y > 210 ? 0.8 : 1); G.uMist.value = L('mist');
+    G.uSunDir.value.copy(a.sun).lerp(b.sun, t).normalize(); G.uGold.value = L('gold'); G.uHaze.value = L('haze') * (cam.y > 210 ? 0.8 : 1) * (this.thin < 1 ? 0.8 : 1); G.uMist.value = L('mist') * (this.thin ?? 1);
     this.col.set(a.sc).lerp(this.col2.set(b.sc), t); this.sun.color.copy(this.col); this.sun.intensity = L('si'); G.uSunCol.value.copy(this.col).multiplyScalar(L('si') / 4); this.hemi.intensity = L('hemi') * (1 - inn * 0.6); this.hemi.color.setHSL(0.6 - 0.02 * G.uGold.value, 0.24, 0.72); this.scene.environmentIntensity = L('env');
     this.renderer.toneMappingExposure = (L('exp') * 1.02) * (1 + inn * 0.38); this.warm = 0.3 + 0.35 * G.uGold.value; this.ray = (0.55 + 0.35 * G.uGold.value) * (1 - inn);
     if (this.lite) { this.sun.intensity *= 0.92 * (1 - inn); this.hemi.intensity *= 3.4 * (1 + inn * 5); }

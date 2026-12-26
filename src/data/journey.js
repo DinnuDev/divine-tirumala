@@ -99,6 +99,13 @@ export const SHOTS = {
   ],
 };
 
+// The whole route in one flight. The points only need to be roughly right: CameraController lifts them clear and evens out the speed.
+const above = (z, h, dx = 0) => [pathX(z) + dx, pathY(z) + h, z];
+export const FLIGHT = {
+  time: 118, gaze: [0, YP + 13, -566],
+  points: [[-34, 74, 1010], [-10, 42, 830], [12, 24, 690], [3, 16, 580], [0, 27, 500], [0, 30, 449], above(400, 15), above(340, 13, 1), above(280, 13), above(232, 19), above(192, 40), [-40, 146, 140], [-120, 178, 128], [-225, 192, 150], [-322, 190, 98], [-352, 196, -10], [-345, 208, -118], [-268, 226, -215], [-165, 196, -248], [-92, 152, -216], [-34, 128, -196], [14, 128, -238], [40, 130, -300], [58, 124, -372], [84, 118, -424], [104, 122, -470], [98, 134, -540], [52, 146, -612], [-18, 150, -640], [-62, 146, -590], [-58, 136, -510], [-30, 126, -446], [4, 122, -424], [9, 131, -446], [3, 146, -474], [0, 146, -506], [0.5, 137, -530]],
+  caps: [{ t: 0 }, { t: 5, cap: 'The whole path, in one breath.' }, { t: 24, cap: 'The pilgrim stair.' }, { t: 46, cap: 'The valleys of the seven hills.' }, { t: 74, cap: 'The upper forest.' }, { t: 88, cap: 'Swami Pushkarini.' }, { t: 108, cap: 'Ananda Nilayam.' }, { t: 118 }],
+};
 const hill = Object.fromEntries(HILLS.map((h) => [h.id, h]));
 // r = distance at which the marker appears; hills are read from the overlook and from the air
 export const HOTSPOTS = [

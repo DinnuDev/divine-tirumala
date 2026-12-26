@@ -178,10 +178,10 @@ export function buildVegetation(assets, q) {
   const grassTex = T.grass(), gm = leafMaterial(grassTex, '0.09 * position.y * position.y'), sm = leafMaterial(T.foliage('small'), '0.03 * position.y');
   const tuft = mergeGeometries([0, 1.05, 2.1].map((a) => { const g = new THREE.PlaneGeometry(1, 0.62, 1, q.lite ? 1 : 3); g.translate(0, 0.29, 0); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getY(i) ** 2 * 0.45); } g.rotateY(a); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return g; }));
   const shrub = makeShrub(4).leaf, under = [];
-  const scatter = (geo, mat, count, minD, spread, s0, s1, dist) => {
+  const scatter = (geo, mat, count, minD, spread, s0, s1, dist, below = 1e9) => {
     const by = new Map();
     for (let i = 0; i < count; i++) {
-      const glen = i % 9 === 0, z = glen ? -205 + R() * 40 : 900 - R() * 1330, x = glen ? -88 + R() * 50 : pathX(z) + (R() < 0.5 ? -1 : 1) * (3.4 + R() ** 1.7 * spread), d = clearD(x, z); if (d < minD || slope(x, z) > 1.3) continue;
+      const glen = i % 9 === 0, z = glen ? -205 + R() * 40 : 900 - R() * 1330, x = glen ? -88 + R() * 50 : pathX(z) + (R() < 0.5 ? -1 : 1) * (3.4 + R() ** 1.7 * spread), d = clearD(x, z); if (z > below || d < minD || slope(x, z) > 1.3) continue;
       const k = Math.floor(z / 48); if (!by.has(k)) by.set(k, []); by.get(k).push([x, terrainH(x, z) - 0.04, z, s0 + R() * (s1 - s0), R() * 6.283, R()]);
     }
     for (const [k, a] of by) {
@@ -191,6 +191,10 @@ export function buildVegetation(assets, q) {
     }
   };
   scatter(tuft, gm, Math.round(42000 * q.grass), -1.6, 26, 0.5, 1.25, 75);
+  if (!q.lite) { // ferns: a crown of arching fronds, modelled once and planted by the thousand
+    const R2 = rng(88), parts = []; for (let i = 0; i < 11; i++) { const L = 0.75 + R2() * 0.4, g = new THREE.PlaneGeometry(0.30, L, 2, 6), a = g.attributes.position, up0 = 1.15 - (i % 3) * 0.28; for (let k = 0; k < a.count; k++) { const t = a.getY(k) / L + 0.5, x = a.getX(k), an = up0 - t * 1.25; a.setXYZ(k, x, Math.sin(an + t * 0.5) * t * L * 0.8, Math.cos(an) * t * L - Math.abs(x) * 0.2); } g.computeVertexNormals(); g.rotateY(i * 2.4 + R2() * 0.4); const m = g.attributes.normal; for (let k = 0; k < m.count; k++) { const v = new V(m.getX(k) * 0.4, 1, m.getZ(k) * 0.4).normalize(); m.setXYZ(k, v.x, v.y, v.z); } parts.push(g); }
+    scatter(mergeGeometries(parts), leafMaterial(T.frond(), '0.05 * position.y'), Math.round(9000 * q.trees), 0.3, 34, 0.7, 1.6, 70, 300);
+  }
   scatter(shrub, sm, Math.round(7000 * q.trees), 0.2, 40, 0.8, 2.1, 125);
 
   const seen = new V(1e9, 0, 0);

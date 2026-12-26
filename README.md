@@ -55,6 +55,12 @@ Everything is generated in code when the page loads. There are no downloaded mod
 - `shaders/atmosphere.glsl` is used by both the sky and all fog, so far hills fade into the right colour.
 - `scene/PostProcessing.js` has its own ambient occlusion and volumetric light passes, because Three r188 no longer ships SSAO or GTAO passes for `WebGLRenderer`.
 - `data/journey.js` holds the camera choreography. `data/puranicStories.js` and `data/graceScenes.js` hold every word of narrative.
+- **Sky.** `effects/PhysicalSky.js` works out the sky's colour from Rayleigh, Mie and ozone scattering into a small table, redone when the sun moves. Sky, haze, clouds and reflections all read it.
+- **Global illumination.** `scene/GlobalIllumination.js` bakes, while loading, how much sky each part of the land sees and the light its surroundings send back. `scene/PostProcessing.js` adds one bounce between surfaces on the screen (High and Ultra).
+- **Fog.** `shaders/volumetricLight.glsl` marches through 3D noise lying in the valleys, lit by the sun and dimmed by cloud and object shadows.
+- **Water.** `effects/Water.js`: summed waves, Fresnel, refraction to a real bed, colour lost with depth, caustics, light through crests, foam at the edge and rings under the falls.
+- **Particles.** `effects/Particles.js`: leaves and petals, spray and lamp sparks, all placed by the vertex shader.
+- **Camera path.** `FLIGHT` in `data/journey.js` is one flight over the whole route ("Fly the whole route" in Settings). `scene/CameraController.js` lifts it clear of the land, evens out its speed and leans into turns.
 - **Ground.** `shaders/displace.glsl` shapes swells and stones. A finely cut square of ground follows the visitor and its vertices are really moved (`environments/Terrain.js`); it meets the coarse hills exactly at its border. Scarps are displaced along their normals while loading.
 - **Clouds.** `effects/VolumetricClouds.js` marches a layer of 3D noise into a panorama of the sky, a few rows per frame, and blends from one finished panorama to the next. Reflections and light shafts read the same picture. Cloud shadows drift over the land.
 - **Reflections.** `effects/Water.js` mirrors all four bodies of water, the polished sanctum floor, and damp patches in the plaza (High and Ultra).

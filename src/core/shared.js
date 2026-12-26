@@ -8,6 +8,7 @@ const noiseTexture = () => {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = (y * N + x) * 4; d[o] = r[y * N + x]; d[o + 1] = r[((y + 239) % N) * N + ((x + 37) % N)]; d[o + 3] = 255; }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 };
+function flatTexture(...c) { const t = new THREE.DataTexture(new Uint16Array(c.map((x) => THREE.DataUtils.toHalfFloat(x))), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 export const G = {
   uEye: { value: new THREE.Vector3() }, // where the visitor is; also used while drawing shadows and reflections
   uNoise: { value: noiseTexture() },
@@ -20,6 +21,9 @@ export const G = {
   uSunCol: { value: new THREE.Color(1, 0.8, 0.6) },
   uWind: { value: 1 },
   uWet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -1e4, 0, 0)) }, // open water, for the damp stone around it
+  uSky: { value: flatTexture(0.4, 0.45, 0.5, 1) }, // the scattering table of effects/PhysicalSky.js
+  uGI: { value: flatTexture(0, 0, 0, 1) }, // rgb: light sent back by the land. a: share of the sky in view
+  uLand: { value: flatTexture(0, 0, 0, 1) }, // r: height of the land. g: where mist gathers
   uSerp: { value: 0 }, // visibility of the Adisesha ridge line in chapter 3
 };
 export let atmosphereGLSL = atmosphere;
@@ -48,6 +52,11 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
 #if defined( USE_FOG ) && !defined( LITE )
  directLight.color *= cloudShade( cameraPosition + vAir );
 #endif`);
+// Global illumination from the land around: less sky where hills stand close, and their own colour coming back.
+THREE.ShaderChunk.lights_fragment_end += `
+#if defined( USE_FOG ) && !defined( LITE )
+ { vec4 land = landLight( cameraPosition + vAir ); reflectedLight.indirectDiffuse *= mix( 1.0, land.a, 0.75 ); reflectedLight.indirectDiffuse += land.rgb * BRDF_Lambert( material.diffuseColor ); }
+#endif`;
 // Lamps out of reach contribute nothing, so skip their shading entirely.
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,');
 

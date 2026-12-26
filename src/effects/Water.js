@@ -3,21 +3,33 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { G, withGlobals, atmosphereGLSL } from '../core/shared.js';
 
-const VERT = `uniform mat4 textureMatrix; varying vec4 vR; varying vec3 vAir, vW; void main(){ vR = textureMatrix * vec4(position, 1.0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vAir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const VERT = `uniform mat4 textureMatrix; varying vec4 vR; varying vec3 vAir, vW; varying vec2 vL; void main(){ vL = position.xy; vR = textureMatrix * vec4(position, 1.0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vAir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`;
 // The mirrored picture, softened by its own mipmaps where ripples are finer than a pixel, and drawn out towards the viewer as on real water.
 const MIRROR = `vec2 at = vR.xy / vR.w, off = n.xz * vec2(0.055, 0.075) * smoothstep(0.0, 7.0, d); at += off; float lod = 0.4 + 1.9 * smoothstep(12.0, 110.0, d) * min(uRip, 1.5), sm = (0.0025 + 0.006 * smoothstep(5.0, 60.0, d)) * uRip;
       vec3 ref = textureLod(tDiffuse, at, lod).rgb * 0.4 + textureLod(tDiffuse, at + vec2(0.0, sm), lod).rgb * 0.3 + textureLod(tDiffuse, at - vec2(0.0, sm), lod).rgb * 0.3; ref = min(ref, vec3(12.0));`;
-const FRAG = (reflect) => `varying vec4 vR; varying vec3 vAir, vW; uniform sampler2D tDiffuse; uniform vec3 color, uDeep; uniform vec3 uSunCol; uniform float uRip; ${atmosphereGLSL}
+// Still water. Waves are the sum of moving sines, fine ripple and rings from falling water; the surface mirrors by Fresnel's
+// law; and what is not mirrored is the bed seen through the water: bent by refraction, tinted and dimmed with depth, crossed
+// by caustics in the shallows, and glowing a little where the sun passes through a crest.
+const FRAG = (reflect) => `varying vec4 vR; varying vec3 vAir, vW; varying vec2 vL; uniform sampler2D tDiffuse, tBed; uniform vec3 color, uDeep, uShape, uFall; uniform vec3 uSunCol; uniform float uRip, uDepth; ${atmosphereGLSL}
   float wh(vec2 p){ return vnoiseP(vec3(p * 1.1 + uTime * 0.13, uTime * 0.35)) * 0.55 + vnoiseP(vec3(p * 2.7 - uTime * 0.17, uTime * 0.5)) * 0.3 + vnoiseP(vec3(p * 7.0, uTime * 0.9)) * 0.15; }
-  void main(){ vec2 p = vW.xz; float e = 0.08, h = wh(p); vec3 n = normalize(vec3((h - wh(p + vec2(e, 0.0))) * uRip, e * 6.0, (h - wh(p + vec2(0.0, e))) * uRip));
-    float d = length(vAir); vec3 v = vAir / d; float fr = 0.02 + 0.98 * pow(1.0 - max(dot(-v, mix(n, vec3(0.0, 1.0, 0.0), 0.5)), 0.0), 5.0); vec3 r = reflect(v, n); r.y = abs(r.y);
+  vec2 swell(vec2 p){ vec2 g = vec2(0.0); float k = 0.9, a = 0.0105; vec2 d = vec2(0.86, 0.51); for (int i = 0; i < 5; i++) { float w = dot(d, p) * k + uTime * sqrt(9.8 * k) * 0.42; g += d * k * a * cos(w) * (0.6 + 0.4 * sin(w * 0.31)); k *= 1.73; a *= 0.56; d = mat2(0.74, 0.67, -0.67, 0.74) * d; } return g; }
+  float caustic(vec2 p){ float a = abs(vnoise(vec3(p * 2.1, uTime * 0.45)) - 0.5), b = abs(vnoise(vec3(p * 2.1 + 17.0, uTime * 0.52 + 4.0)) - 0.5); return pow(max(1.0 - (a + b) * 2.7, 0.0), 3.0); }
+  void main(){ vec2 p = vW.xz; float d = length(vAir); vec3 v = vAir / d; float calm = smoothstep(90.0, 10.0, d), e = 0.08, h = wh(p); vec2 g = vec2(h - wh(p + vec2(e, 0.0)), h - wh(p + vec2(0.0, e))) / (e * 6.0) * uRip - swell(p) * uRip * calm;
+    float shore = uShape.z > 0.5 ? uShape.x - length(vL) : min(uShape.x - abs(vL.x), uShape.y - abs(vL.y)); float ring = 0.0;
+    if (uFall.z > 0.0) { vec2 q = p - uFall.xy; float r = length(q); ring = exp(-r * 0.42) * uFall.z; g += q / max(r, 0.05) * sin(r * 5.2 - uTime * 7.5) * ring * 0.16; }
+    vec3 n = normalize(vec3(g.x, 1.0, g.y)); vec3 flat_ = mix(n, vec3(0.0, 1.0, 0.0), 0.5); float fr = 0.02 + 0.98 * pow(1.0 - max(dot(-v, flat_), 0.0), 5.0); vec3 r = reflect(v, n); r.y = abs(r.y);
     ${reflect ? MIRROR : 'vec3 ref = mix(vec3(0.075, 0.10, 0.065), skyBase(r) * 0.72, smoothstep(0.10, 0.42, r.y));'}
-    vec3 deep = uDeep * (0.7 + 0.5 * vnoise(vec3(p * 0.12, 1.0))); vec3 c = mix(deep, ref, clamp(fr * 1.12 + 0.10, 0.0, 0.96));
-    c += uSunCol * pow(max(dot(r, uSunDir), 0.0), 420.0) * 1.6; gl_FragColor = vec4(applyAtmosphere(c, vAir, cameraPosition), 1.0);
+    float depth = uDepth * smoothstep(-0.05, uDepth * 1.6, shore) + 0.04; vec3 t = refract(v, n, 0.752); float way = depth / max(-t.y, 0.3); vec2 bed = p + t.xz * way; float sun = cloudShade(vW);
+    vec3 seen = texture2D(tBed, bed * 0.23).rgb * (0.30 + uSunCol * sun * 0.75 + uSunCol * sun * caustic(bed + uSunDir.xz * depth) * 2.2 * exp(-depth * 0.7) * calm);
+    vec3 through = exp(-vec3(0.95, 0.36, 0.42) * way * 1.25); vec3 body = uDeep * (0.55 + 0.45 * vnoise(vec3(p * 0.12, 1.0))) * (0.55 + uSunCol * sun * 0.6); vec3 c = seen * through + body * (1.0 - through);
+    c += uDeep * vec3(1.2, 2.2, 1.5) * uSunCol * pow(max(dot(v, uSunDir), 0.0), 3.0) * max(h - 0.45, 0.0) * 1.6 * sun; // light through the crests
+    c = mix(c, ref, clamp(fr * 1.06 + 0.02, 0.0, 0.97));
+    c += uSunCol * sun * (pow(max(dot(r, uSunDir), 0.0), 520.0) * 4.0 + pow(max(dot(r, uSunDir), 0.0), 90.0) * 0.12);
+    float lap = smoothstep(0.34, 0.0, shore + (vnoise(vec3(p * 2.3, uTime * 0.3)) - 0.5) * 0.35 + sin(uTime * 0.7 + p.x * 0.6) * 0.05), foam = max(lap * 0.30, smoothstep(0.42, 0.75, vnoise(vec3(p * 5.5, uTime * 1.7)) * 0.5 + ring * 0.62) * 0.8); c = mix(c, (skyBase(vec3(0.0, 1.0, 0.0)) * 0.8 + uSunCol * sun * 0.75) * 0.8, foam * smoothstep(0.3, 0.75, vnoise(vec3(p * 14.0, uTime * 0.8)) + 0.12));
+    gl_FragColor = vec4(applyAtmosphere(c, vAir, cameraPosition), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
-
 // Reflections are blurred and half seen, so carving is mirrored from its plain models, not the finely cut ones.
 export const carvings = { list: [] }; let kept = [];
 const plainly = (on) => { if (on) { G.uEye.value.y += 36; kept = carvings.list.map((o) => o.visible); for (const o of carvings.list) if (o.userData.fine || (o.userData.reach > 0 && o.userData.reach <= 46)) o.visible = false; else if (o.userData.from) o.visible = true; } else { G.uEye.value.y -= 36; carvings.list.forEach((o, i) => (o.visible = kept[i])); } };
@@ -50,14 +62,14 @@ export function polishedFloor(w, d, x, y, z, q, tex, { scale = 0.25, puddles = 0
   m.userData.update = (cam, allow) => { const e = Math.max(Math.abs(cam.x - x) - w / 2, Math.abs(cam.z - z) - d / 2, 0), t = allow && cam.y > y ? THREE.MathUtils.smoothstep(range - e, 0, range * 0.6) * (inside ? 1 : THREE.MathUtils.smoothstep(12 - cam.y + y, 0, 5)) : 0; u.uOn.value = t; const on = t > 0.002; if (on && !m.visible) fresh = true; m.visible = on; };
   m.userData.inside = inside; return m;
 }
-export function stillWater(geo, y, q, { deep = 0x0e2a22, ripple = 1, range = 120, mirrored = true, detail = 1 } = {}) {
-  const group = new THREE.Group(), uni = { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: new THREE.Matrix4() }, uDeep: { value: new THREE.Color(deep) }, uRip: { value: ripple } };
+export function stillWater(geo, y, q, { deep = 0x0e2a22, ripple = 1, range = 120, mirrored = true, detail = 1, depth = 1.5, bed = null, fall = null } = {}) {
+  const group = new THREE.Group(), uni = { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: new THREE.Matrix4() }, uDeep: { value: new THREE.Color(deep) }, uRip: { value: ripple }, tBed: { value: bed }, uDepth: { value: depth }, uShape: { value: new THREE.Vector3(geo.parameters.radius ?? geo.parameters.width / 2, (geo.parameters.height ?? 0) / 2, geo.parameters.radius ? 1 : 0) }, uFall: { value: new THREE.Vector3(...(fall ?? [0, 0, 0])) } };
   const plain = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: withGlobals(uni), vertexShader: VERT, fragmentShader: FRAG(false) }));
   plain.rotation.x = -Math.PI / 2; plain.position.y = y; group.add(plain);
   let mirror = null;
   if (q.reflect && mirrored) {
-    mirror = new Reflector(geo, { textureWidth: q.reflect * detail, textureHeight: q.reflect * detail, clipBias: 0.02, multisample: 0, shader: { name: 'TankWater', uniforms: { ...uni }, vertexShader: VERT, fragmentShader: FRAG(true) } });
-    for (const k in G) mirror.material.uniforms[k] = G[k]; // Reflector clones uniforms; relink the shared ones
+    mirror = new Reflector(geo, { textureWidth: q.reflect * detail, textureHeight: q.reflect * detail, clipBias: 0.02, multisample: 0, shader: { name: 'TankWater', uniforms: { ...uni, tBed: { value: null } }, vertexShader: VERT, fragmentShader: FRAG(true) } });
+    for (const k in G) mirror.material.uniforms[k] = G[k]; mirror.material.uniforms.tBed.value = bed; // Reflector clones uniforms; relink the shared ones
     mirror.rotation.x = -Math.PI / 2; mirror.position.y = y; mirror.visible = false; group.add(mirror); soften(mirror);
     // the reflection is refreshed every other frame, without mist or spray
     const draw = mirror.onBeforeRender; let n = 0; mirror.userData.fresh = true;

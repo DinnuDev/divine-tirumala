@@ -11,20 +11,14 @@ vec3 skyBase(vec3 d) {
   return c + vec3(1.0, 0.52, 0.22) * (m2 * m2 * mu * 0.42 * low * (0.35 + uGold));
 }
 #else
+// Looked up in the table made by effects/PhysicalSky.js: across = angle from the sun round the horizon, up = height.
+uniform sampler2D uSky, uGI, uLand;
 vec3 skyBase(vec3 d) {
-  float mu = max(dot(d, uSunDir), 0.0);
-  float h = max(d.y, 0.0);
-  vec3 zen = mix(vec3(0.085, 0.20, 0.44), vec3(0.13, 0.21, 0.38), uGold);
-  vec3 mid = mix(vec3(0.30, 0.45, 0.66), vec3(0.42, 0.43, 0.52), uGold);
-  vec3 hor = mix(vec3(0.60, 0.68, 0.76), vec3(0.86, 0.60, 0.42), uGold);
-  vec3 c = mix(hor, mid, 1.0 - exp(-h * 6.5));
-  c = mix(c, zen, 1.0 - exp(-h * 2.1));
-  float low = exp(-h * 3.2);
-  c += vec3(1.0, 0.50, 0.20) * pow(mu, 5.0) * 0.42 * low * (0.35 + uGold);
-  c += vec3(1.0, 0.66, 0.34) * pow(mu, 40.0) * 0.75;
-  return c;
+  vec2 a = d.xz, b = uSunDir.xz; float c = dot(a, b) / max(sqrt(dot(a, a) * dot(b, b)), 1e-5);
+  return textureLod(uSky, vec2(sqrt(clamp(0.5 - 0.5 * c, 0.0, 1.0)), sqrt(clamp(d.y, 0.0, 1.0))), 0.0).rgb;
 }
-
+vec2 landUv(vec2 p) { return (p - vec2(-900.0, -1200.0)) / vec2(1800.0, 2200.0); }
+vec4 landLight(vec3 p) { vec4 g = textureLod(uGI, landUv(p.xz), 0.0); return mix(g, vec4(0.0, 0.0, 0.0, 1.0), uIn); }
 #endif
 
 float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -41,7 +35,9 @@ float vnoiseP(vec3 p) {
              mix(mix(hash13(i + vec3(0,0,1)), hash13(i + vec3(1,0,1)), f.x), mix(hash13(i + vec3(0,1,1)), hash13(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 
-#ifndef LITE
+#ifdef LITE
+float cloudShade(vec3 p) { return 1.0; }
+#else
 // Shadows of the clouds, drifting over the hills. Same wind as the clouds themselves.
 float cloudShade(vec3 p) {
   vec2 q = (p.xz - uSunDir.xz / max(uSunDir.y, 0.2) * p.y) * 0.0031 - vec2(uTime * 0.012, uTime * 0.004);

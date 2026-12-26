@@ -21,7 +21,7 @@ export class VolumetricClouds {
     this.r = renderer; this.steps = steps; this.strips = strips; this.w = w; this.h = h; this.row = 0; this.live = true; this.key = new THREE.Vector4(9, 9, 9, 9); this.now = new THREE.Vector4();
     const rt = (a, b) => new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping }); this.rts = [rt(w, h), rt(w, h), rt(w, h)]; this.small = rt(256, 96);
     this.mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: withGlobals({ tN: { value: noise() }, uT: { value: 0 }, uSteps: { value: steps } }), vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: atmosphereGLSL + src });
-    this.quad = new FullScreenQuad(this.mat); this.u = sky.material.uniforms;
+    this.noise = this.mat.uniforms.tN.value; this.quad = new FullScreenQuad(this.mat); this.u = sky.material.uniforms;
   }
   draw(rt, y0, y1, steps) { const r = this.r, was = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; this.mat.uniforms.uSteps.value = steps; rt.scissorTest = true; rt.scissor.set(0, y0, rt.width, y1 - y0); r.setRenderTarget(rt); this.quad.render(r); r.setRenderTarget(was); r.autoClear = auto; }
   // for the image-based light, baked while loading

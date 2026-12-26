@@ -62,6 +62,12 @@ class App {
     const part = (i) => { this.part = i; this.cam.play(partId(k, i), { onKey: (q) => { if (q.sound) this.audio.bell(0.3, 8, 392); if (q.cap) this.ui.caption(q.cap, 5.4); }, onDone: () => { if (this.graceEnd !== end) return; if (i + 1 < g.parts.length) this.veil(() => { if (this.graceEnd === end) { this.sm.grace.update(0, i + 1); part(i + 1); } }, 0.8); else end(); } }); };
     this.veil(() => { this.scene = k; this.graceEnd = end; this.ending = false; this.ui.final(false); root.classList.remove('still'); root.classList.add('grace'); this.sm.grace.show(k); this.sm.grace.update(0, 0); this.ui.grace(g); this.audio.setZone('grace', 3); this.audio.bell(0.34, 9, 294); this.audio.swell(g.parts.flat().reduce((a, q) => a + q.t, 0) / this.pace + 3); part(0); }, 1.1);
   }
+  // the whole route from the air, then back to exactly where the visitor was
+  flight() {
+    if (this.switching || this.scene != null || !this.started || this.cam.active === 'flight') return; const n = this.nav, was = { walk: this.mode === 'walk', i: this.chapter, t: this.ending ? 0 : this.cam.state.t, p: this.camera.position.clone(), yaw: n.yaw, pitch: n.pitch, y: n.y, fov: n.fov };
+    this.veil(() => { n.enable(false); this.mode = 'cinema'; this.ending = false; this.ui.final(false); this.ui.caption(''); this.ui.mode('cinema'); this.ui.paused(false); this.ui.show(false); document.documentElement.classList.remove('still');
+      this.cam.play('flight', { onKey: (k) => { if (k.cap) this.ui.caption(k.cap); }, onDone: () => this.veil(() => { this.ui.caption(''); this.chapter = was.i; this.enter(was.i); if (!was.walk) return this.playChapter(was.i, was.t); this.cam.stop(); this.mode = 'walk'; this.camera.position.copy(was.p); this.ui.mode('walk'); this.ui.show(true); n.enable(true); n.yaw = n.ty = was.yaw; n.pitch = n.tp = was.pitch; n.y = was.y; n.fov = was.fov; n.update(0.001); }, 1.2) }); }, 1.0);
+  }
   skipGrace() { this.graceEnd?.(); }
   // from the list in Settings: play one, then carry on from exactly here
   showGrace(k) {
@@ -90,7 +96,8 @@ class App {
 
   follow() { // chapter follows position when walking, and the film's own chapter when watching
     let i = this.chapter; const z = this.camera.position.z, C = CHAPTERS; if (this.mode === 'walk') { i = 0; C.forEach((c, k) => { if (z < c.z) i = k; }); if (i !== this.chapter) { const on = i === this.chapter + 1 && !this.graceSeen.has(i - 1) && this.graceOn && !this.switching && !this.story.current; this.enter(i, !on); if (on) return this.graceWalk(i - 1); } }
-    let f; if (this.mode === 'cinema') { const tr = this.cam.tracks[C[i].id]; f = this.cam.state.t / tr.dur; } else { const a = C[i].z, b = C[i + 1]?.z ?? -566; f = (a - z) / (a - b); } this.ui.route.set(i, f, this.unlocked);
+    if (this.cam.active?.endsWith('flight')) { i = 0; C.forEach((c, k) => { if (z < c.z && k < 5) i = k; }); if (i !== this.chapter) { this.chapter = i; this.ui.chapter(i); this.audio.setZone(C[i].id); } }
+    let f; if (this.mode === 'cinema' && !this.cam.active?.endsWith('flight')) { const tr = this.cam.tracks[C[i].id]; f = this.cam.state.t / tr.dur; } else { const a = C[i].z, b = C[i + 1]?.z ?? -566; f = (a - z) / (a - b); } this.ui.route.set(i, f, this.unlocked);
     const target = i === 2 && this.mode === 'cinema' ? Math.min(1.1, Math.max(0, (f - 0.13) * 1.55)) * (f > 0.93 ? (1 - f) / 0.07 : 1) : i === 2 ? 0.55 : 0; G.uSerp.value += (target - G.uSerp.value) * 0.03;
   }
   enter(i, announce) { this.chapter = i; this.unlock(i); this.ui.chapter(i); this.audio.setZone(CHAPTERS[i].id); this.ui.route.set(i, 0, this.unlocked); if (announce) this.ui.caption(CHAPTERS[i].title, 3.6); }

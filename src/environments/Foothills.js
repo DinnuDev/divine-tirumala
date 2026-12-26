@@ -18,7 +18,7 @@ export function buildFoothills(ctx) {
   // a wayside resting hall
   const y = terrainH(-11, 700); mandapam(B, { x0: -15, x1: -8, z0: 694, z1: 706, y: y - 0.1, h: 3.2, sp: 3.5, pil: pillarPlain(), crown: false, trim: 'granite' });
   // lotus pond by the road; its shape follows a hollow
-  const pond = stillWater(new THREE.CircleGeometry(24, 48), 0, q, { deep: 0x18301f, ripple: 0.7, range: 90 });
+  const pond = stillWater(new THREE.CircleGeometry(24, 48), 0, q, { deep: 0x18301f, ripple: 0.7, range: 90, depth: 1.8, bed: ctx.assets.tex.bake('soil').map });
   pond.position.set(38, terrainH(38, 760) + 0.35, 760); group.add(pond); ctx.waters.push(pond); damp(38, pond.position.y, 760, 20.5);
   const R = rng(31), py = pond.position.y; for (let i = 0; i < 190; i++) { const a = R() * 6.283, r = 7 + Math.sqrt(R()) * 14, x = 38 + Math.cos(a) * r, z = 760 + Math.sin(a) * r; if (terrainH(x, z) > py - 0.05 || (x < 40 && z > 752 && Math.hypot(x - 34, z - 758) < 5)) continue; addPad(B, 'paint', x, py + 0.02 + R() * 0.02, z, 0.8 + R() * 1.1, R() * 6); if (i % 4 === 0) addLotus(B, 'paint', x + 0.3, py + 0.12 + R() * 0.2, z, 1 + R() * 0.7, 0.5 + R() * 0.5, i % 8 ? 0xe58aa4 : 0xf4e6e2); }
   // the potters' hamlet: two mud houses under thatch, a wheel, and pots set out to dry
