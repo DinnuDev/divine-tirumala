@@ -20,7 +20,7 @@ float hg(float c, float g) { float q = g * g; return (1.0 - q) / pow(1.0 + q - 2
 void main() {
   float az = vUv.x * 6.2831853, el = vUv.y * vUv.y * 1.5707963; vec3 d = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el));
   float a = shell(d, LOW), b = min(shell(d, HIGH), a + 9000.0), st = (b - a) / uSteps, mu = dot(d, uSunDir);
-  float t = a + st * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), T = 1.0, reach = 0.0, wt = 0.0; vec3 L = vec3(0.0);
+  float t = a + st * (0.5 + 0.45 * (hash13(vec3(gl_FragCoord.xy, 1.0)) - 0.5)), T = 1.0, reach = 0.0, wt = 0.0; vec3 L = vec3(0.0);
   float phase = mix(hg(mu, 0.72), hg(mu, -0.18), 0.45) + 0.05; phase = min(phase, 0.30);
   vec3 sun = mix(vec3(1.0, 0.95, 0.88), vec3(1.12, 0.70, 0.42), uGold) * 11.5, up = mix(vec3(0.46, 0.57, 0.74), vec3(0.44, 0.44, 0.56), uGold), down = mix(vec3(0.40, 0.43, 0.48), vec3(0.50, 0.37, 0.33), uGold);
   for (int i = 0; i < 80; i++) { if (float(i) >= uSteps || T < 0.02) break; vec3 p = d * t; float r = density(p, true);

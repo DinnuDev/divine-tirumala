@@ -10,7 +10,7 @@ import { AudioManager } from './audio/AudioManager.js';
 import { Interface } from './ui/Interface.js';
 import { LoadingScreen } from './ui/LoadingScreen.js';
 import { CHAPTERS, SHOTS } from './data/journey.js';
-import { defaultPreset, PRESETS } from './core/quality.js';
+import { defaultPreset, PRESETS, isMobile } from './core/quality.js';
 import { GRACE, partId } from './data/graceScenes.js';
 import { keepAwake, awake } from './ui/Awake.js';
 import { store } from './assets/AssetManager.js';
@@ -23,6 +23,8 @@ class App {
   constructor() { this.loading = new LoadingScreen(); this.audio = new AudioManager(); this.started = false; this.mode = 'cinema'; this.chapter = 0; this.unlocked = 0; this.pace = 1; }
   async boot() {
     const saved = (await store.get('settings')) ?? {}; this.picked = !!saved.picked && !!PRESETS[saved.quality]; this.quality = this.picked ? saved.quality : defaultPreset(); // only a deliberate choice is remembered
+    // tablets close a page that asks too much of them: after two loads in a row that never finished, start with the light picture
+    try { const n = +(localStorage.getItem('tirumala-try') ?? 0); if (isMobile && n >= 2) this.quality = 'light'; localStorage.setItem('tirumala-try', n + 1); } catch { /* storage is off */ }
     this.pace = saved.pace ?? 1; this.full = saved.full ?? true; this.graceOn = saved.grace ?? true; this.graceSeen = new Set(); this.invert = !!saved.invert; Object.assign(this.audio.vol, saved.vol); this.unlocked = Math.min(5, (await store.get('unlocked')) ?? 0);
     try { this.sm = new SceneManager($('scene'), this.quality); } catch (e) { console.error(e); return this.loading.fail('This journey needs WebGL 2, which this browser could not start. Turn on hardware acceleration, or open the page in a current version of Chrome, Edge, Firefox or Safari.'); }
     if (LOOKS[saved.look]) this.sm.look = saved.look;
@@ -31,7 +33,7 @@ class App {
     await this.sm.build((p, t) => this.loading.step(p, t)); this.camera = this.sm.camera; this.cam = new CameraController(this.camera, this); this.nav = new Navigation(this.camera, $('scene'), this); this.story = new StoryController(this); this.ui = new Interface(this); this.spots = new Hotspots(this.camera, this); this.cam.setSpeed(this.pace); this.nav.speed = 3.4 * this.pace; this.nav.invert = this.invert;
     $('begin').onclick = () => this.begin(); $('skipintro').onclick = () => this.introDone?.(); addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => this.audio.suspend(document.hidden));
     // first frame compiles every shader; show it behind the loading screen
-    this.cam.play('intro'); this.cam.tween.pause(); this.cam.update(0); await this.loading.step(1, 'Opening the gate'); this.sm.frame(0.016, true); this.loop(); 
+    this.cam.play('intro'); this.cam.tween.pause(); this.cam.update(0); await this.loading.step(1, 'Opening the gate'); this.sm.frame(0.016, true); this.loop(); setTimeout(() => { try { localStorage.removeItem('tirumala-try'); } catch { /* storage is off */ } }, 4000); 
     const sound = await this.loading.askSound(this.full); if (sound) { try { await this.audio.start(); } catch (e) { console.warn('Audio could not start', e); } } this.ui.syncSound(); this.opening();
   }
   loop() { let last = performance.now(); this.sm.renderer.setAnimationLoop((now) => { const raw = (now - last) / 1000; if (this.sm.lite && raw < 0.0305) return; last = now; if (this.hold) return; const dt = Math.min(raw, 0.1); this.tick(dt); this.sm.adapt(raw); }); }

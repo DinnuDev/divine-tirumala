@@ -14,11 +14,15 @@ const MIX = {
 export class AudioManager {
   constructor() { this.vol = { master: 0.8, ambient: 0.8, music: 0.7 }; this.muted = false; this.ready = false; this.zone = 'foothills'; this.water = 0; }
   async start() {
-    if (this.ready) return this.ctx.resume(); const C = window.AudioContext ?? window.webkitAudioContext; if (!C) return; const c = (this.ctx = new C()); this.ready = true;
+    if (this.ready) return this.wake(); const C = window.AudioContext ?? window.webkitAudioContext; if (!C) return; const c = (this.ctx = new C()); this.ready = true;
     this.master = c.createGain(); this.master.gain.value = 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; this.master.connect(lim).connect(c.destination);
     this.amb = c.createGain(); this.mus = c.createGain(); this.amb.connect(this.master); this.mus.connect(this.master); this.rev = c.createConvolver(); this.rev.buffer = this.impulse(4.6, 2.6); this.revG = c.createGain(); this.revG.gain.value = 0.55; this.rev.connect(this.revG).connect(this.master);
-    this.noise = this.noiseBuf(6); this.layers = {}; this.wind(); this.leaves(); this.falls(); this.crowd(); this.tanpura(); this.applyVol(2.5); this.setZone(this.zone, 3); this.schedule(); await c.resume();
+    this.noise = this.noiseBuf(6); this.layers = {}; this.wind(); this.leaves(); this.falls(); this.crowd(); this.tanpura(); this.applyVol(2.5); this.setZone(this.zone, 3); this.schedule(); this.wake();
+    // Safari may hold sound back after full screen, a call or another app, so ask again at each touch until it runs
+    for (const e of ['pointerup', 'touchend', 'keydown']) addEventListener(e, () => { if (!document.hidden) this.wake(); }, { passive: true });
   }
+  // Never waited for: on iPad and iPhone resume() can stay unanswered for as long as the audio is "interrupted".
+  wake() { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => 0); }
   noiseBuf(s, brown) { const c = this.ctx, b = c.createBuffer(2, s * c.sampleRate, c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; l = (l + 0.02 * w) / 1.02; d[i] = brown ? l * 3.5 : w; } for (let i = 0; i < 4000; i++) { const t = i / 4000; d[i] = d[i] * t + d[d.length - 4000 + i] * (1 - t); } } return b; }
   impulse(s, decay) { const c = this.ctx, n = s * c.sampleRate, b = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let l = 0; for (let i = 0; i < n; i++) { const t = i / n, a = 0.55 - 0.45 * t; l += ((Math.random() * 2 - 1) - l) * a; d[i] = l * Math.pow(1 - t, decay) * (i < 900 ? i / 900 : 1); } } return b; }
   loop(buf, filt, bus, wet = 0) { const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; let n = s; for (const [type, f, q] of filt) { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q ?? 0.7; n.connect(b); n = b; if (!g.f) g.f = b; } n.connect(g); g.connect(bus); if (wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w).connect(this.rev); } s.start(0, Math.random() * 3); return g; }
@@ -57,5 +61,5 @@ export class AudioManager {
   setWater(v) { if (!this.ready || Math.abs(v - this.water) < 0.02) return; this.water = v; const [g, s] = this.layers.water; g.gain.setTargetAtTime(v * s, this.ctx.currentTime, 0.5); }
   applyVol(t = 0.3) { if (!this.ready) return; const n = this.ctx.currentTime; this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol.master, n, t / 3); this.amb.gain.setTargetAtTime(this.vol.ambient, n, 0.1); this.mus.gain.setTargetAtTime(this.vol.music, n, 0.1); }
   setMuted(m) { this.muted = m; this.applyVol(0.9); }
-  suspend(s) { if (this.ready) s ? this.ctx.suspend() : this.ctx.resume(); }
+  suspend(s) { if (this.ready) s ? this.ctx.suspend().catch(() => 0) : this.wake(); }
 }
