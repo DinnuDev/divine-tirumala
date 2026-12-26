@@ -53,8 +53,13 @@ Everything is generated in code when the page loads. There are no downloaded mod
 - `core/geo.js` sweeps mouldings around plans. `environments/Architecture.js` builds pillars, halls and gopurams from them.
 - `core/sdf.js` sculpts figures as distance fields and turns them into meshes. Results are cached in IndexedDB.
 - `shaders/atmosphere.glsl` is used by both the sky and all fog, so far hills fade into the right colour.
-- `scene/PostProcessing.js` has its own ambient occlusion and light-shaft pass, because Three r188 no longer ships SSAO or GTAO passes for `WebGLRenderer`.
+- `scene/PostProcessing.js` has its own ambient occlusion and volumetric light passes, because Three r188 no longer ships SSAO or GTAO passes for `WebGLRenderer`.
 - `data/journey.js` holds the camera choreography. `data/puranicStories.js` and `data/graceScenes.js` hold every word of narrative.
+- **Ground.** `shaders/displace.glsl` shapes swells and stones. A finely cut square of ground follows the visitor and its vertices are really moved (`environments/Terrain.js`); it meets the coarse hills exactly at its border. Scarps are displaced along their normals while loading.
+- **Clouds.** `effects/VolumetricClouds.js` marches a layer of 3D noise into a panorama of the sky, a few rows per frame, and blends from one finished panorama to the next. Reflections and light shafts read the same picture. Cloud shadows drift over the land.
+- **Reflections.** `effects/Water.js` mirrors all four bodies of water, the polished sanctum floor, and damp patches in the plaza (High and Ultra).
+- **Light shafts.** `shaders/volumetricLight.glsl` walks each eye ray through the sun's shadow map; `shaders/divineLight.glsl` adds long rays from behind hills and towers.
+- **Colour.** `scene/ColorGrade.js` holds a grade for each part of the route, and the looks offered under Colour in Settings.
 - `core/relief.js` is the carved frieze as a height function. Wall panels are modelled from it, and it matches the baked texture. High and Ultra add parallax depth; Light bakes the shading into the colour.
 - `scene/GraceScenes.js` builds and moves the five scenes. Everything in them is a function of the scene's clock.
 - Trees and ornament grow in and shrink away one by one in the vertex shader (`core/shared.js`), so nothing appears all at once.
@@ -74,7 +79,7 @@ Slots: `garuda`, `gopuram`, `anandaNilayam`, `deity`. A missing or broken file f
 Settings has Cinematic Ultra, High, Performance and Light. Light is for browsers that draw 3D on the processor because graphics acceleration is off or missing; it uses simple shading and no shadows or screen effects. The first visit picks one from the graphics hardware.
 Each caps the pixels drawn per frame, whatever the screen size. If frames still run long, the app steps down one feature at a time and undoes any step that does not help (`SceneManager.adapt`).
 All shaders are compiled and all meshes uploaded while loading, so nothing stalls on the way.
-Terrain, forest density and texture size take effect on the next load.
+Terrain, clouds, forest density and texture size take effect on the next load.
 
 ## What is accurate and what is not
 

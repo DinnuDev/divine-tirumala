@@ -19,6 +19,7 @@ export const G = {
   uSunDir: { value: new THREE.Vector3(0.7, 0.25, -0.5).normalize() },
   uSunCol: { value: new THREE.Color(1, 0.8, 0.6) },
   uWind: { value: 1 },
+  uWet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -1e4, 0, 0)) }, // open water, for the damp stone around it
   uSerp: { value: 0 }, // visibility of the Adisesha ridge line in chapter 3
 };
 export let atmosphereGLSL = atmosphere;
@@ -42,6 +43,11 @@ export function reachOf(geo, near = 0, far = 0) {
   g.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array([near, far]), 2, false, 1048576)); return g;
 }
 
+// Clouds dim the sun as their shadows pass.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
+#if defined( USE_FOG ) && !defined( LITE )
+ directLight.color *= cloudShade( cameraPosition + vAir );
+#endif`);
 // Lamps out of reach contribute nothing, so skip their shading entirely.
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,');
 

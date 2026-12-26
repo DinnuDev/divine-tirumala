@@ -1,6 +1,7 @@
 import { CHAPTERS } from '../data/journey.js';
 import { GRACE } from '../data/graceScenes.js';
 import { PRESETS, isMobile } from '../core/quality.js';
+import { LOOKS } from '../scene/ColorGrade.js';
 import { canFill, isFull, fill, leave, toggle, onChange } from './FullScreen.js';
 import { canInstall, install, installed, onInstall, steps } from './Install.js';
 import { JourneyProgress } from './JourneyProgress.js';
@@ -15,6 +16,7 @@ export class Interface {
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.open) this.settings(false); if (e.target.closest?.('input') || e.ctrlKey || e.metaKey) return; if (!app.started) return; const k = e.key.toLowerCase(); if (app.scene != null && 'ce'.includes(k)) return; if (k === 'm') $('b-sound').click(); else if (k === 'f' && canFill) $('b-full').click(); else if (k === 'c') $('b-mode').click(); else if (k === 'e' && this.nearId && !app.story.current) app.story.open(this.nearId); else if (k === ' ' && (app.mode === 'cinema' || app.scene != null) && e.target.tagName !== 'BUTTON') { e.preventDefault(); app.togglePause(); } });
     addEventListener('pointermove', () => this.wake()); addEventListener('pointerdown', () => this.wake()); addEventListener('keydown', () => this.wake());
     const q = $('quality'); for (const k in PRESETS) { const l = document.createElement('label'), r = document.createElement('input'); r.type = 'radio'; r.name = 'quality'; r.id = 'q-' + k; r.value = k; r.onchange = () => app.setQuality(k); l.append(r, PRESETS[k].label); q.append(l); }
+    const lk = $('look'); lk.hidden = app.sm.lite; for (const k in LOOKS) { const l = document.createElement('label'), r = document.createElement('input'); r.type = 'radio'; r.name = 'look'; r.id = 'l-' + k; r.onchange = () => { app.sm.look = k; app.save(); }; l.append(r, LOOKS[k].label); lk.append(l); }
     const range = (id, get, set, fmt) => { const e = $(id), o = document.querySelector(`label[for=${id}] output`); this.ranges ??= []; const sync = () => { e.value = get(); o.textContent = fmt(+e.value); }; this.ranges.push(sync); e.oninput = () => { set(+e.value); o.textContent = fmt(+e.value); app.save(); }; }; const pc = (v) => Math.round(v * 100) + '%';
     range('s-pace', () => app.pace, (v) => app.setPace(v), (v) => v.toFixed(1) + '\u00d7'); for (const k of ['master', 'ambient', 'music']) range('s-' + k, () => A.vol[k], (v) => { A.vol[k] = v; A.applyVol(); }, pc);
     $('s-lock').onchange = (e) => { app.nav.lockMode = e.target.checked; if (e.target.checked) { this.settings(false); if (app.mode !== 'walk') app.explore(); this.toast('Click the view to look with the mouse. Press Esc to release it.'); } };
@@ -27,7 +29,7 @@ export class Interface {
     this.syncSound();
   }
   grace(g) { const c = $('gracecard'); c.classList.toggle('on', !!g); $('skipgrace').hidden = !g; if (g) { c.querySelector('h2').textContent = g.title; c.querySelector('.src').textContent = g.src; this.settings(false); } this.apply(); }
-  syncSettings() { this.ranges.forEach((f) => f()); $('q-' + this.app.quality).checked = true; $('s-lock').checked = this.app.nav.lockMode; $('s-full').checked = this.app.full; $('s-invert').checked = this.app.invert; $('s-grace').checked = this.app.graceOn; }
+  syncSettings() { this.ranges.forEach((f) => f()); $('q-' + this.app.quality).checked = true; $('l-' + this.app.sm.look).checked = true; $('s-lock').checked = this.app.nav.lockMode; $('s-full').checked = this.app.full; $('s-invert').checked = this.app.invert; $('s-grace').checked = this.app.graceOn; }
   syncSound() { const off = !this.app.audio.ready || this.app.audio.muted; $('b-sound').classList.toggle('muted', off); $('b-sound').setAttribute('aria-label', off ? 'Turn sound on' : 'Turn sound off'); }
   settings(on) { this.open = on; if (on) $('toast').classList.remove('on'); const s = $('settings'); s.classList.toggle('on', on); s.inert = !on; $('b-set').setAttribute('aria-expanded', on); if (on) { this.syncSettings(); this.show(true); } }
   show(on) { this.wanted = on; this.apply(); }

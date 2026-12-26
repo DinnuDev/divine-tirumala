@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { M, sweep, rect, ngon, ratha, panel, lathe, spline, tube, scaleProf, PROF } from '../core/geo.js';
 import { YP, floors, box, colliders, TANK } from '../core/layout.js';
 import { gopuram, mandapam, storey, pillar, pillarPlain, standingLamp, smallLamp, hangingBell, plate, MAT, kuta, kudu, kalasam, barrel, pilaster } from './Architecture.js';
-import { stillWater } from '../effects/Water.js';
+import { stillWater, damp, polishedFloor } from '../effects/Water.js';
 import { emblems } from './Alipiri.js';
 
 export const T = { gate: -484, wallX: 34, back: -606, inner: -516, innerX: 21, innerBack: -592, blockX: 6.6, door: -536, sanctum: -566 };
@@ -64,7 +64,8 @@ export function buildTemple(ctx) {
 
   // ---- Swami Pushkarini
   const K = TANK, wy = Y - 1.9;
-  const water = stillWater(new THREE.PlaneGeometry(K.w - 7, K.d - 7), 0, q, { deep: 0x12362b, ripple: 0.85, range: 150 }); water.position.set(K.x, wy, K.z); group.add(water); waters.push(water);
+  const water = stillWater(new THREE.PlaneGeometry(K.w - 7, K.d - 7), 0, q, { deep: 0x12362b, ripple: 0.85, range: 150 }); water.position.set(K.x, wy, K.z); group.add(water); waters.push(water); damp(K.x, wy, K.z, 34);
+  if (q.reflect && !q.lite && q.ao) { const wet = polishedFloor(72, 58, 0, Y + 0.036, -453.5, q, ctx.assets.tex.bake('paving'), { scale: 0.22, puddles: 1, gloss: 1.25 }); group.add(wet); waters.push(wet); }
   for (let i = 0; i < 9; i++) { const o = i * 0.42, h = i * 0.26, W = K.w - o * 2, D = K.d - o * 2; for (const s of [-1, 1]) { B.box('granite', W, 0.3, 0.46, K.x, Y - h - 0.26, K.z + s * (D / 2 - 0.2)); B.box('granite', 0.46, 0.3, D, K.x + s * (W / 2 - 0.2), Y - h - 0.26, K.z); } }
   for (const s of [-1, 1]) { B.add('paving', new THREE.BoxGeometry(K.w + 9, 0.6, 5), M(K.x, Y - 0.27, K.z + s * (K.d / 2 + 2.4))); B.add('paving', new THREE.BoxGeometry(5, 0.6, K.d + 9), M(K.x + s * (K.w / 2 + 2.4), Y - 0.27, K.z)); }
   floors.push({ x0: K.x - K.w / 2 - 5, x1: K.x + K.w / 2 + 5, z0: K.z - K.d / 2 - 5, z1: K.z + K.d / 2 + 5, y: Y + 0.04 }); box(K.x - K.w / 2 + 0.6, K.x + K.w / 2 - 0.6, K.z - K.d / 2 + 0.6, K.z + K.d / 2 - 0.6);

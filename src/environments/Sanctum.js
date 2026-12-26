@@ -5,6 +5,7 @@ import { YP, floors, box, colliders } from '../core/layout.js';
 import { pillar, pilaster, kudu, kuduFine, standingLamp, hangingBell, deepa } from './Architecture.js';
 import { T } from './TempleComplex.js';
 import { buildDeity } from './Deity.js';
+import { polishedFloor } from '../effects/Water.js';
 import { shaft } from '../effects/LightRays.js';
 
 export async function buildSanctum(ctx) {
@@ -18,6 +19,7 @@ export async function buildSanctum(ctx) {
 
   // interior surfaces: floor, ceiling, walls
   const iw = 4.2; B.add('inFloor', new THREE.PlaneGeometry(iw * 2 + 0.2, D - 0.2), M(0, F, cz, 0, 1, -Math.PI / 2)); B.add('inStone', new THREE.PlaneGeometry(iw * 2 + 0.2, D), M(0, Y + 4.95, cz, 0, 1, Math.PI / 2));
+  if (ctx.q.reflect && !ctx.q.lite) { const f = polishedFloor(iw * 2, D - 0.3, 0, F + 0.006, cz, ctx.q, ctx.assets.tex.bake('paving'), { gloss: 1, inside: true, range: 3 }); group.add(f); ctx.waters.push(f); }
   floors.unshift({ x0: -iw, x1: iw, z0: z1, z1: z0 + 0.8, y: F });
   for (const s of [-1, 1]) { B.add('inStone', new THREE.PlaneGeometry(D, 1.2), M(s * iw, F + 0.6, cz, (-s * Math.PI) / 2)); B.add('inCarved', panel(D, 3.4, 2, 34), M(s * iw, F + 2.9, cz, (-s * Math.PI) / 2)); }
   // cross walls with doorways. gold: which surfaces are plated

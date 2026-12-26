@@ -4,8 +4,8 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import src from '../shaders/materials.glsl?raw';
 import { rng } from '../core/noise.js';
 
-const IDS = { granite: 0, ashlar: 1, plaster: 2, gold: 3, rock: 4, soil: 5, paving: 6, bark: 7, silk: 8, carved: 9, goldCarved: 10 };
-const RELIEF = { granite: 1.1, ashlar: 2, plaster: 0.8, gold: 1.4, rock: 3, soil: 2.2, paving: 1.6, bark: 2.6, silk: 0.8, carved: 5, goldCarved: 4.2 };
+const IDS = { granite: 0, ashlar: 1, plaster: 2, gold: 3, rock: 4, soil: 5, paving: 6, bark: 7, silk: 8, carved: 9, goldCarved: 10, litter: 11 };
+const RELIEF = { granite: 1.1, ashlar: 2, plaster: 0.8, gold: 1.4, rock: 3, soil: 2.2, paving: 1.6, bark: 2.6, silk: 0.8, carved: 5, goldCarved: 4.2, litter: 2.4 };
 const BIG = new Set(['carved', 'goldCarved', 'rock']);
 
 const NORMAL = `precision highp float; in vec2 vUv; out vec4 outColor; uniform sampler2D tH; uniform float uTexel, uRelief;
@@ -27,7 +27,7 @@ export class TextureManager {
     this.shade = raw(SHADE, { tH: { value: null }, tC: { value: null }, uTexel: { value: 0 }, uRelief: { value: 1 }, uPlain: { value: 0 } });
     this.normals = raw(NORMAL, { tH: { value: null }, uTexel: { value: 0 }, uRelief: { value: 1 } });
   }
-  names() { return Object.keys(IDS); }
+  names() { return Object.keys(IDS).filter((n) => n !== 'litter' || !this.q.lite); }
   material(name) { return (this.mats[name] ??= raw(`#define MAT ${IDS[name]}\n` + src, { uMode: { value: 0 } })); }
   // compile all bakers side by side, so that loading does not wait for them one after another
   async prepare() {

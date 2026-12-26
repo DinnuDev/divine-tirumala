@@ -14,6 +14,7 @@ import { defaultPreset, PRESETS } from './core/quality.js';
 import { GRACE, partId } from './data/graceScenes.js';
 import { keepAwake, awake } from './ui/Awake.js';
 import { store } from './assets/AssetManager.js';
+import { LOOKS } from './scene/ColorGrade.js';
 import { G } from './core/shared.js';
 import { groundH, collide } from './core/layout.js';
 
@@ -24,6 +25,7 @@ class App {
     const saved = (await store.get('settings')) ?? {}; this.picked = !!saved.picked && !!PRESETS[saved.quality]; this.quality = this.picked ? saved.quality : defaultPreset(); // only a deliberate choice is remembered
     this.pace = saved.pace ?? 1; this.full = saved.full ?? true; this.graceOn = saved.grace ?? true; this.graceSeen = new Set(); this.invert = !!saved.invert; Object.assign(this.audio.vol, saved.vol); this.unlocked = Math.min(5, (await store.get('unlocked')) ?? 0);
     try { this.sm = new SceneManager($('scene'), this.quality); } catch (e) { console.error(e); return this.loading.fail('This journey needs WebGL 2, which this browser could not start. Turn on hardware acceleration, or open the page in a current version of Chrome, Edge, Firefox or Safari.'); }
+    if (LOOKS[saved.look]) this.sm.look = saved.look;
     this.sm.onLost = () => this.loading.fail('The graphics system stopped responding. Reload the page to continue. If it happens again, choose Performance in Settings.');
     await Promise.all(['400 40px "Tiro Telugu"', '400 16px "Hind"'].map((f) => document.fonts.load(f, 'తిA').catch(() => 0)));
     await this.sm.build((p, t) => this.loading.step(p, t)); this.camera = this.sm.camera; this.cam = new CameraController(this.camera, this); this.nav = new Navigation(this.camera, $('scene'), this); this.story = new StoryController(this); this.ui = new Interface(this); this.spots = new Hotspots(this.camera, this); this.cam.setSpeed(this.pace); this.nav.speed = 3.4 * this.pace; this.nav.invert = this.invert;
@@ -95,9 +97,9 @@ class App {
   setPace(v) { this.pace = v; this.cam.setSpeed(v); this.nav.speed = 3.4 * v; }
   async setQuality(k) {
     this.picked = true;
-    if (!!PRESETS[k].lite !== this.sm.lite) { this.quality = k; this.ui.toast('Reloading to change the picture.'); await store.set('settings', { quality: k, picked: true, full: this.full, grace: this.graceOn, invert: this.invert, pace: this.pace, vol: { ...this.audio.vol } }); setTimeout(() => location.reload(), 700); return; }
+    if (!!PRESETS[k].lite !== this.sm.lite) { this.quality = k; this.ui.toast('Reloading to change the picture.'); await store.set('settings', { quality: k, picked: true, look: this.sm.look, full: this.full, grace: this.graceOn, invert: this.invert, pace: this.pace, vol: { ...this.audio.vol } }); setTimeout(() => location.reload(), 700); return; }
     this.quality = k; this.sm.setQuality(k); this.save(); this.ui.toast('Sharpness, light and shadow changed now. Forest and stone detail follow on the next visit.'); }
-  save() { store.set('settings', { quality: this.quality, picked: this.picked, full: this.full, grace: this.graceOn, invert: this.invert, pace: this.pace, vol: { ...this.audio.vol } }); }
+  save() { store.set('settings', { quality: this.quality, picked: this.picked, look: this.sm.look, full: this.full, grace: this.graceOn, invert: this.invert, pace: this.pace, vol: { ...this.audio.vol } }); }
 }
 App.prototype.ground = groundH;
 App.prototype.awake = awake; keepAwake();

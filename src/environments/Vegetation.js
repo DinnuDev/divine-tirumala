@@ -108,7 +108,7 @@ function makeCrown(seed, det = 1) { // distant tree
 export function buildVegetation(assets, q) {
   const group = new THREE.Group(); group.name = 'forest';
   const T = assets.tex, bark = T.bake('bark');
-  const woodMat = patch(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normalMap, roughness: 0.95 }), 'wood', (s) => windVert(s, '0.012 * max(position.y - 2.0, 0.0)'));
+  const woodMat = patch(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normalMap, roughnessMap: bark.orm, aoMap: bark.orm, aoMapIntensity: 0.45, roughness: 1, normalScale: new THREE.Vector2(1.5, 1.5) }), 'wood', (s) => windVert(s, '0.012 * max(position.y - 2.0, 0.0)'));
   const lm = { broad: leafMaterial(T.foliage('broad')), small: leafMaterial(T.foliage('small')), flame: leafMaterial(T.foliage('flame')), champa: leafMaterial(T.foliage('champa')), frond: leafMaterial(T.frond(), '0.016 * position.y') };
   const species = [
     { ...makeTree(q, 3, { h: 10, trunk: 3.6, spread: 0.85, card: 2.3, kids: 4, r: 0.36 }), m: lm.broad, w: 0.30, s: [0.8, 1.35] },

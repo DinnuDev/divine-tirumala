@@ -4,7 +4,7 @@ import { detail, M, sweep, rect, lathe } from '../core/geo.js';
 import { sculpt, smin, ell, cap } from '../core/sdf.js';
 import { terrainH, pathX, pathY, YP, floors, colliders, box, BRANCHES } from '../core/layout.js';
 import { noise3, rng } from '../core/noise.js';
-import { fallingWater, stillWater } from '../effects/Water.js';
+import { fallingWater, stillWater, damp } from '../effects/Water.js';
 import { boulder } from './SevenHills.js';
 import { mandapam, standingLamp, smallLamp, kuta, hangingBell, pilaster } from './Architecture.js';
 
@@ -36,7 +36,7 @@ export async function buildForest(ctx) {
   ctx.akasa = [fallingWater([[ax - 14.5, ay + 16.2, az, 2.6], [ax - 12.2, ay + 15.6, az, 2.8], [ax - 11.1, ay + 11.5, az + 0.1, 3.0], [ax - 10.5, ay + 7.6, az + 0.2, 3.6], [ax - 9.6, ay + 7.0, az + 0.2, 4.0], [ax - 9.2, ay + 3, az + 0.2, 4.3], [ax - 9, ay, az + 0.2, 4.6]], { speed: 1.05, thin: 0.36 }),
     fallingWater([[ax - 12.4, ay + 14.8, az + 4.2, 0.7], [ax - 11.3, ay + 14, az + 4.1, 0.8], [ax - 10.4, ay + 7, az + 4, 0.9], [ax - 9.9, ay, az + 4, 1.1]], { speed: 0.95, thin: 0.5 })]; group.add(...ctx.akasa);
   smoke.push({ x: ax - 8.4, y: ay + 0.1, z: az, h: 3.2, w: 4.6, n: 13, spray: true, sx: 2, sz: 4 });
-  const pool = stillWater(new THREE.CircleGeometry(7.4, 48), 0, q, { deep: 0x173c36, ripple: 2.6, mirrored: false, range: 60 }); pool.position.set(ax - 6.2, ay + 0.12, az); group.add(pool); waters.push(pool);
+  const pool = stillWater(new THREE.CircleGeometry(7.4, 48), 0, q, { deep: 0x173c36, ripple: 1.5, detail: 0.5, range: 60 }); pool.position.set(ax - 6.2, ay + 0.12, az); group.add(pool); waters.push(pool); damp(ax - 6.2, ay + 0.12, az, 7.4);
   const bg = [boulder(2.2), boulder(7.7), boulder(4.1)];
   for (let i = 0; i < 46; i++) { const a = R() * 6.283, r = 7 + R() * 2.2, s = 0.35 + R() * 0.8; const x = ax - 6.2 + Math.cos(a) * r, z = az + Math.sin(a) * r; if (Math.cos(a) > 0.86) continue; B.inst('rock', bg[i % 3], M(x, ay + 0.05, z, R() * 6, [s * 1.2, s * 0.8, s])); }
   // fallen blocks bank up against both ends of the horseshoe, with scrub between them
@@ -52,7 +52,7 @@ export async function buildForest(ctx) {
     group.add(fallingWater([[wx - 1.35, py + 3.13, z, 0.3], [wx - 1.62, py + 2.9, z, 0.32], [wx - 1.95, py + 1.9, z, 0.36], [wx - 2.1, py + 0.15, z, 0.5]], { speed: 0.8, thin: 0.22, seg: 24 }));
   }
   smoke.push({ x: wx - 2.1, y: py + 0.1, z: pz, h: 1.1, w: 1.7, n: 14, spray: true, sz: 19 });
-  const basin = stillWater(new THREE.PlaneGeometry(6.6, 22), 0, q, { deep: 0x15403d, ripple: 2.2, mirrored: false, range: 60 }); basin.position.set(wx - 3.35, py + 0.16, pz); group.add(basin); waters.push(basin);
+  const basin = stillWater(new THREE.PlaneGeometry(6.6, 22), 0, q, { deep: 0x15403d, ripple: 1.3, detail: 0.5, range: 60 }); basin.position.set(wx - 3.35, py + 0.16, pz); group.add(basin); waters.push(basin); damp(wx - 3.35, py + 0.16, pz, 6);
   B.add('granite', new THREE.BoxGeometry(0.6, 0.55, 23), M(wx - 6.9, py + 0.12, pz)); for (const s of [-1, 1]) B.add('granite', new THREE.BoxGeometry(7, 0.55, 0.6), M(wx - 3.4, py + 0.12, pz + s * 11.3)); box(wx - 7.1, wx, pz - 11.5, pz + 11.5);
   B.add('paving', sweep(rect(9, 23), [[0, -0.5], [0, 0.03]]), M(wx - 11.6, py, pz)); floors.push({ x0: wx - 16, x1: wx - 7, z0: pz - 11.5, z1: pz + 11.5, y: py + 0.03 });
   mandapam(B, { x0: wx - 15.4, x1: wx - 11.4, z0: pz + 13, z1: pz + 17, y: py, h: 3.1, sp: 4, trim: 'granite', crown: true }); standingLamp(B, fire, wx - 9, py + 0.03, pz + 10, 0.9);

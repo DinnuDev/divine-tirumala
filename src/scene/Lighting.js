@@ -32,11 +32,11 @@ export class Lighting {
     return this.pm.fromScene(s, 0.02).texture;
   }
   // sky reflections for each part of the route are baked once, while loading
-  bakeEnv() {
+  bakeEnv(clouds) {
     if (this.lite) { this.envs = []; return; }
     const save = [G.uGold.value, G.uSunDir.value.clone(), G.uIn.value], parent = this.sky.parent; G.uIn.value = 0;
     this.skyScene.add(this.sky, new THREE.Mesh(new THREE.CircleGeometry(50, 24).rotateX(-Math.PI / 2).translate(0, -3, 0), new THREE.MeshBasicMaterial({ color: 0x3a3222 })));
-    this.envs = [0, 2, 3, 5, 7].map((k) => { G.uGold.value = KEYS[k].gold; G.uSunDir.value.copy(KEYS[k].sun); return { z: KEYS[k].z, tex: this.pm.fromScene(this.skyScene, 0, 0.1, 100).texture }; });
+    this.envs = [0, 2, 3, 5, 7].map((k) => { G.uGold.value = KEYS[k].gold; G.uSunDir.value.copy(KEYS[k].sun); clouds?.forLight(); return { z: KEYS[k].z, tex: this.pm.fromScene(this.skyScene, 0, 0.1, 100).texture }; });
     parent.add(this.sky); [G.uGold.value, , G.uIn.value] = save; G.uSunDir.value.copy(save[1]); this.scene.environment = this.envs[0].tex;
   }
   update(cam, dt, ctx, snap) {

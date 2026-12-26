@@ -49,8 +49,9 @@ export class AssetManager {
       if (det) { // close up: a finer grain over the baked relief. At any distance: weathering in world space, which also hides tiling
         s.uniforms.tGrain = { value: grain };
         f = f.replace('#include <common>', '#include <common>\nuniform sampler2D tGrain;').replace('#include <color_fragment>', `#include <color_fragment>
-          { vec3 wp = cameraPosition + vAir; float w1 = vnoise(wp * 0.31) * 0.6 + vnoise(wp * 1.3) * 0.4; diffuseColor.rgb *= 0.80 + 0.40 * w1;
-          ${out ? 'float run = smoothstep(0.52, 0.86, vnoise(vec3(wp.x * 2.6, wp.y * 0.22, wp.z * 2.6)) * 0.7 + w1 * 0.3); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.63, 0.58), run);' : ''} }`)
+          float wetK = 0.0; { vec3 wp = cameraPosition + vAir; float w1 = vnoise(wp * 0.31) * 0.6 + vnoise(wp * 1.3) * 0.4; diffuseColor.rgb *= 0.80 + 0.40 * w1;
+          ${out ? 'float run = smoothstep(0.52, 0.86, vnoise(vec3(wp.x * 2.6, wp.y * 0.22, wp.z * 2.6)) * 0.7 + w1 * 0.3); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.63, 0.58), run); wetK = wetness(wp); diffuseColor.rgb *= 1.0 - 0.42 * wetK;' : ''} }`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.22, wetK * 0.85);')
           .replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale;
           vec2 gu = vNormalMapUv * 6.7, gx = dFdx(gu), gy = dFdy(gu); float nearBy = 1.0 - smoothstep(4.0, 24.0, length(vAir)); if (nearBy > 0.0) mapN.xy += (textureGrad(tGrain, gu, gx, gy).xy * 2.0 - 1.0) * ${det.toFixed(2)} * nearBy;
           normal = normalize(tbn * mapN);`); }

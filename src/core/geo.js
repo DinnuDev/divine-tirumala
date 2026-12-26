@@ -96,7 +96,7 @@ export class Builder {
         const r = g.boundingSphere.radius * big, far = local ? 0 : Math.max(45, r * 520 * this.orn);
         const put = (src, a, b) => {
           const mesh = new THREE.InstancedMesh(local ? src : reachOf(src, a, b), this.m[k], list.length); list.forEach(([m, col], i) => { mesh.setMatrixAt(i, m); if (anyCol) mesh.setColorAt(i, c.set(col ?? 0xffffff)); });
-          if (!local) { mesh.userData.reach = b; mesh.userData.from = a; } mesh.receiveShadow = shadow; mesh.castShadow = shadow && !local && src !== fine && r > (this.lite ? 1.1 : 0.62); mesh.computeBoundingSphere(); mesh.name = 'i_' + k; group.add(mesh);
+          if (!local) { mesh.userData.reach = b; mesh.userData.from = a; mesh.userData.fine = src === fine; } mesh.receiveShadow = shadow; mesh.castShadow = shadow && !local && src !== fine && r > (this.lite ? 1.1 : 0.62); mesh.computeBoundingSphere(); mesh.name = 'i_' + k; group.add(mesh);
         };
         if (which) put(fine, 0, hand); else put(g, hand, far);
       } };

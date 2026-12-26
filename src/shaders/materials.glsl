@@ -153,6 +153,18 @@ S soil(vec2 uv) {
   s.c = mix(dirt, gr, cov); s.c = mix(s.c, vec3(0.32, 0.19, 0.07), step(0.90, g.z) * 0.6); // leaf litter
   s.h = 0.4 + f * 0.4 + peb * 0.25 + cov * (0.25 - g.x * 0.3); s.r = 0.95; s.m = 0.0; s.ao = 0.75 + 0.25 * s.h; return s;
 }
+// Forest floor: fallen leaves lying over one another on dark humus, each with its own curl, colour and gloss.
+S litter(vec2 uv) {
+  S s; float f = fb(uv, 40.0, 4), w = fb(uv, 5.0, 4); s.c = mix(vec3(0.15, 0.10, 0.06), vec3(0.27, 0.185, 0.115), 0.5 + f * 1.4); s.h = 0.18 + f * 0.25; s.r = 0.97; s.ao = 0.6; s.m = 0.0;
+  for (int L = 0; L < 4; L++) { float per = 13.0 + float(L) * 3.0; vec2 p = uv * per + float(L) * 3.7, i = floor(p), q = fract(p);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(x, y), id = mod(i + g, per) + float(L) * 57.0, r = h2(id), o = q - g - 0.2 - 0.6 * r; float a = h1(id + 9.0) * 6.283, k = h1(id + 21.0); if (k < 0.22) continue;
+      o = mat2(cos(a), -sin(a), sin(a), cos(a)) * o; float len = 0.42 + 0.2 * r.y, t = o.x / len, wid = 0.19 * (1.0 - t * t) * (1.0 + 0.25 * t); if (abs(t) > 1.0) continue; float e = abs(o.y) / max(wid, 1e-3); if (e > 1.0) continue;
+      float vein = smoothstep(0.10, 0.0, e) + 0.4 * smoothstep(0.75, 1.0, sin((abs(o.y) * 1.2 - o.x) * 62.0)), hh = 0.30 + float(L) * 0.13 + 0.10 * e * e + 0.10 * t * t * (r.x - 0.3);
+      if (hh > s.h) { vec3 c = mix(vec3(0.44, 0.25, 0.10), vec3(0.58, 0.41, 0.19), r.x); c = mix(c, vec3(0.32, 0.165, 0.08), step(0.72, k)); c = mix(c, vec3(0.27, 0.29, 0.10), step(0.90, k)); s.c = c * (0.72 + 0.3 * vein + f * 0.7) * (0.8 + 0.2 * smoothstep(1.0, 0.8, e)); s.h = hh + vein * 0.02; s.r = 0.62 + 0.25 * r.y; s.ao = 0.70 + 0.075 * float(L); }
+    } }
+  s.c *= 0.9 + w * 0.5; return s;
+}
 S paving(vec2 uv) { S s = blocks(uv, 4.0, 4.0, 0.045, true); s.c = mix(s.c, vec3(0.46, 0.40, 0.33), 0.35); s.r = 0.62 + 0.2 * fb(uv, 12.0, 4); return s; }
 S bark(vec2 uv) {
   S s; vec2 p = uv; p.x += 0.025 * gn(uv * 8.0, 8.0); float r = abs(gn(vec2(p.x * 18.0, p.y * 4.0), 36.0)) + 0.5 * abs(gn(vec2(p.x * 36.0, p.y * 10.0), 180.0)); float f = fb(uv, 40.0, 3);
@@ -193,6 +205,8 @@ S surf(vec2 uv) {
   return silk(uv);
 #elif MAT == 9
   return carved(uv, false);
+#elif MAT == 11
+  return litter(uv);
 #else
   return carved(uv, true);
 #endif

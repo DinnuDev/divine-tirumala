@@ -41,6 +41,21 @@ float vnoiseP(vec3 p) {
              mix(mix(hash13(i + vec3(0,0,1)), hash13(i + vec3(1,0,1)), f.x), mix(hash13(i + vec3(0,1,1)), hash13(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 
+#ifndef LITE
+// Shadows of the clouds, drifting over the hills. Same wind as the clouds themselves.
+float cloudShade(vec3 p) {
+  vec2 q = (p.xz - uSunDir.xz / max(uSunDir.y, 0.2) * p.y) * 0.0031 - vec2(uTime * 0.012, uTime * 0.004);
+  float n = vnoise(vec3(q, 2.0)) * 0.65 + vnoise(vec3(q * 2.7 + 5.0, 6.0)) * 0.35;
+  return mix(1.0, 0.45, smoothstep(0.58, 0.76, n) * (1.0 - uIn));
+}
+// Stone and soil stay dark and shiny beside open water. xyz = centre at the water line, w = radius
+uniform vec4 uWet[4];
+float wetness(vec3 p) {
+  float k = 0.0; for (int i = 0; i < 4; i++) { vec4 w = uWet[i]; float d = length(p.xz - w.xz) - w.w; if (d < 4.0) k = max(k, smoothstep(3.0, 0.0, d + vnoise(vec3(p.xz * 0.9, 1.0)) * 2.0) * smoothstep(1.1, 0.05, p.y - w.y + vnoise(vec3(p.xz * 1.7, 2.0)) * 0.6)); }
+  return k;
+}
+#endif
+
 // v = world-space vector from camera to surface
 vec3 applyAtmosphere(vec3 col, vec3 v, vec3 cam) {
   float d = length(v);
